@@ -45,8 +45,7 @@ function mostrarError(e) {
 function pintarUsuario() {
   const u = document.getElementById('usuario');
   if (!D) { u.innerHTML = ''; return; }
-  u.innerHTML = (D.foto ? '<img src="' + esc(D.foto) + '" alt="" referrerpolicy="no-referrer">' : '') +
-    '<span>' + esc(D.nombre) + '</span>' + (D.rol ? '<span class="rol">' + esc(D.rol) + '</span>' : '') +
+  u.innerHTML = '<span>' + esc(D.nombre) + '</span>' + (D.rol ? '<span class="rol">' + esc(D.rol) + '</span>' : '') +
     '<button onclick="DL.cerrarSesion()">Cambiar cuenta</button>';
 }
 
