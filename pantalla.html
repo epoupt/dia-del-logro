@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Día del Logro – Pantalla del evento</title>
+<link rel="stylesheet" href="estilos.css">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="qrcode.min.js"></script>
+<script src="config.js"></script>
+<script src="comun.js"></script>
+<style>
+  body { background: radial-gradient(1200px 700px at 20% 0%, #3c4790 0%, #2D366F 45%, #151a3d 100%); color: #fff; overflow: hidden; }
+  .escena { display: grid; grid-template-columns: minmax(300px, 30%) 1fr; grid-template-rows: auto 1fr; gap: 3vw; height: 100vh; padding: 3.5vh 3vw; }
+  .titulo-ev { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+  .titulo-ev h1 { margin: 0; font-size: clamp(1.6rem, 3.2vw, 3.2rem); font-weight: 800; letter-spacing: -.01em; }
+  .titulo-ev h1 span { color: var(--dorado); }
+  .vivo { display: flex; align-items: center; gap: 8px; font-size: .95rem; opacity: .85; }
+  .vivo i { width: 10px; height: 10px; border-radius: 50%; background: #39d98a; box-shadow: 0 0 0 0 rgba(57,217,138,.7); animation: pulso 1.6s infinite; }
+  .vivo.off i { background: #e5484d; animation: none; }
+  .izq { display: flex; flex-direction: column; gap: 2.4vh; min-height: 0; }
+  .qr-card { background: #fff; color: var(--azul-osc); border-radius: 24px; padding: 2.4vh; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .qr-card h2 { margin: 0 0 1.4vh; font-size: clamp(1.1rem, 1.8vw, 1.8rem); }
+  #qr { display: grid; place-items: center; }
+  #qr img, #qr canvas { width: min(100%, 34vh) !important; height: auto !important; }
+  .qr-card small { display: block; margin-top: 1.2vh; color: var(--suave); word-break: break-all; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.2vw; }
+  .stat { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); border-radius: 18px; padding: 1.8vh 1vw; text-align: center; }
+  .stat b { display: block; font-size: clamp(1.6rem, 3vw, 3rem); color: var(--dorado); font-variant-numeric: tabular-nums; }
+  .stat span { font-size: .85rem; opacity: .8; }
+  .der { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 24px; padding: 2.4vh 2vw; display: flex; flex-direction: column; min-height: 0; }
+  .der h2 { margin: 0 0 2vh; font-size: clamp(1.1rem, 1.8vw, 1.8rem); display: flex; justify-content: space-between; align-items: baseline; }
+  .der h2 small { font-size: .9rem; opacity: .7; font-weight: 400; }
+  .lista { position: relative; flex: 1; overflow: hidden; }
+  .fila { display: grid; grid-template-columns: 3.2vw 1fr 8vw; align-items: center; gap: 1.2vw; padding: 1.2vh 0; transition: transform .8s cubic-bezier(.2,.8,.2,1); }
+  .fila .pos { font-size: clamp(1.1rem, 2vw, 2rem); font-weight: 800; color: var(--dorado); text-align: center; }
+  .fila .nom { font-size: clamp(.95rem, 1.4vw, 1.4rem); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fila .barra-r { height: 12px; border-radius: 99px; background: rgba(255,255,255,.1); margin-top: .8vh; overflow: hidden; }
+  .fila .barra-r span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #8c93d8, var(--dorado)); transition: width 1s ease; }
+  .fila .pts { text-align: right; font-size: clamp(1.1rem, 2vw, 2rem); font-weight: 800; font-variant-numeric: tabular-nums; }
+  .oculto-msg { display: grid; place-items: center; text-align: center; height: 100%; }
+  .oculto-msg .candado { font-size: 4rem; animation: flotar 3s ease-in-out infinite; }
+  .oculto-msg p { opacity: .8; font-size: 1.2rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 2vh; }
+  .chips span { background: rgba(255,255,255,.1); border-radius: 99px; padding: 8px 16px; font-size: 1rem; }
+
+  .controles { position: fixed; bottom: 18px; right: 18px; display: flex; gap: 8px; transition: opacity .4s; z-index: 30; }
+  .controles.dormido { opacity: 0; }
+  .controles button { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 99px; padding: 10px 16px; cursor: pointer; backdrop-filter: blur(6px); }
+  .controles button:hover { background: rgba(255,255,255,.25); }
+  .controles button.dorado { background: var(--dorado); color: var(--azul-osc); border-color: var(--dorado); font-weight: 700; }
+
+  /* Podio */
+  .podio { position: fixed; inset: 0; background: radial-gradient(900px 600px at 50% 30%, #2D366F, #0e1230); z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; animation: fundido .4s; }
+  .podio h2 { font-size: clamp(1.8rem, 4vw, 3.6rem); margin: 0 0 6vh; color: var(--dorado); letter-spacing: .02em; }
+  .podio .base { display: flex; align-items: flex-end; gap: 2vw; }
+  .podio .lugar { width: 22vw; max-width: 340px; text-align: center; opacity: 0; transform: translateY(40px); transition: all .8s cubic-bezier(.2,.8,.2,1); }
+  .podio .lugar.ver { opacity: 1; transform: none; }
+  .podio .lugar .med { font-size: clamp(2.5rem, 5vw, 5rem); }
+  .podio .lugar .n { font-size: clamp(1rem, 1.8vw, 1.8rem); font-weight: 800; margin: 1vh 0 .5vh; }
+  .podio .lugar .e { opacity: .75; font-size: .95rem; min-height: 1.2em; }
+  .podio .lugar .p { color: var(--dorado); font-weight: 800; font-size: clamp(1.2rem, 2.2vw, 2.2rem); margin-top: 1vh; }
+  .podio .pedestal { margin-top: 2vh; border-radius: 16px 16px 0 0; background: linear-gradient(180deg, var(--dorado), #8d723f); display: grid; place-items: center; font-size: clamp(2rem, 4vw, 4rem); font-weight: 900; color: var(--azul-osc); }
+  .podio .l1 .pedestal { height: 30vh; } .podio .l2 .pedestal { height: 21vh; opacity: .9; } .podio .l3 .pedestal { height: 14vh; opacity: .8; }
+  .podio .cerrar { position: absolute; top: 20px; right: 24px; background: none; border: 0; color: #fff; opacity: .6; font-size: 1rem; cursor: pointer; }
+
+  .login { display: grid; place-items: center; height: 100vh; text-align: center; padding: 20px; }
+  .login .caja { background: #fff; color: var(--texto); border-radius: 24px; padding: 36px 30px; max-width: 440px; }
+  .login h2 { color: var(--azul); margin-top: 0; }
+  @keyframes pulso { 0% { box-shadow: 0 0 0 0 rgba(57,217,138,.7); } 70% { box-shadow: 0 0 0 10px rgba(57,217,138,0); } 100% { box-shadow: 0 0 0 0 rgba(57,217,138,0); } }
+  @keyframes flotar { 50% { transform: translateY(-10px); } }
+  @media (max-width: 900px) { body { overflow: auto; } .escena { grid-template-columns: 1fr; height: auto; } .fila { grid-template-columns: 40px 1fr 70px; } }
+</style>
+</head>
+<body>
+<div id="raiz"></div>
+
+<script>
+const { api, esc, Sesion } = DL;
+const raiz = document.getElementById('raiz');
+const URL_VOTO = new URL('./', location.href).href;
+let datos = null, mostrar = false, timer = null, construido = false;
+
+/* ---------- Login (solo administradores) ---------- */
+function pantallaLogin(msg) {
+  clearInterval(timer);
+  construido = false;
+  raiz.innerHTML = '<div class="login"><div class="caja"><h2>Pantalla del evento</h2>' +
+    '<p>Ingresa con una cuenta <b>administradora</b> para mostrar el QR y los resultados en vivo.</p>' +
+    (msg ? '<p class="error">' + esc(msg) + '</p>' : '') + '<div class="centro" id="gbtn"></div></div></div>';
+  DL.botonGoogle(document.getElementById('gbtn'), async function (credencial) {
+    try {
+      const d = await api('login', { credencial: credencial });
+      Sesion.set(d.sesion);
+      if (!d.admin) { Sesion.clear(); return pantallaLogin('La cuenta ' + d.email + ' no es administradora (ver hoja Config).'); }
+      arrancar();
+    } catch (e) { pantallaLogin(e.message); }
+  });
+}
+
+/* ---------- Escena principal ---------- */
+function construir() {
+  raiz.innerHTML =
+    '<div class="escena">' +
+      '<div class="titulo-ev"><h1 id="evento"></h1><div class="vivo" id="vivo"><i></i><span id="hora">En vivo</span></div></div>' +
+      '<div class="izq">' +
+        '<div class="qr-card"><h2>📱 Escanea y vota</h2><div id="qr"></div><small>' + esc(URL_VOTO) + '</small></div>' +
+        '<div class="stats">' +
+          '<div class="stat"><b id="sJ">0</b><span>Jurados</span></div>' +
+          '<div class="stat"><b id="sE">0</b><span>Estudiantes</span></div>' +
+          '<div class="stat"><b id="sD">0</b><span>Docentes</span></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="der"><h2>Ranking en vivo <small id="pesos"></small></h2><div class="lista" id="lista"></div></div>' +
+    '</div>' +
+    '<div class="controles" id="ctrl">' +
+      '<button id="bMostrar">👁 Mostrar puntajes (H)</button>' +
+      '<button class="dorado" id="bPodio">🏆 Revelar podio (R)</button>' +
+      '<button id="bFull">⛶ (F)</button>' +
+    '</div>';
+
+  try {
+    new QRCode(document.getElementById('qr'), { text: URL_VOTO, width: 512, height: 512, colorDark: '#2D366F', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+  } catch (e) {
+    document.getElementById('qr').innerHTML = '<img alt="QR" src="https://api.qrserver.com/v1/create-qr-code/?size=512x512&margin=0&color=2D366F&data=' + encodeURIComponent(URL_VOTO) + '">';
+  }
+  document.getElementById('bMostrar').onclick = alternar;
+  document.getElementById('bPodio').onclick = podio;
+  document.getElementById('bFull').onclick = pantallaCompleta;
+  construido = true;
+}
+
+function alternar() {
+  mostrar = !mostrar;
+  document.getElementById('bMostrar').textContent = mostrar ? '🙈 Ocultar puntajes (H)' : '👁 Mostrar puntajes (H)';
+  document.getElementById('lista').innerHTML = '';
+  pintar();
+}
+
+function pantallaCompleta() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {});
+  else document.exitFullscreen();
+}
+
+async function actualizar() {
+  try {
+    datos = await api('resultados');
+    document.getElementById('vivo').classList.remove('off');
+    document.getElementById('hora').textContent = (datos.abierta ? 'En vivo · ' : 'Votación cerrada · ') + datos.actualizado;
+    pintar();
+  } catch (e) {
+    if (e.expirada) return pantallaLogin(e.message);
+    if (/administradores/.test(e.message)) { Sesion.clear(); return pantallaLogin(e.message); }
+    document.getElementById('vivo').classList.add('off');
+    document.getElementById('hora').textContent = 'Reconectando…';
+  }
+}
+
+function pintar() {
+  if (!datos) return;
+  document.getElementById('evento').innerHTML = esc(datos.evento).replace(/(\d{4}.*)$/, '<span>$1</span>');
+  document.getElementById('pesos').textContent = 'Jurado ' + datos.pesos.jurado + '% · Estudiantes ' + datos.pesos.estudiantes + '% · Docentes ' + datos.pesos.docentes + '%';
+  DL.contar(document.getElementById('sE'), datos.totales.estudiantes);
+  DL.contar(document.getElementById('sD'), datos.totales.docentes);
+  document.getElementById('sJ').textContent = datos.totales.juradosQueVotaron + '/' + datos.totales.juradosRegistrados;
+
+  const lista = document.getElementById('lista');
+  if (!mostrar) {
+    lista.innerHTML = '<div class="oculto-msg"><div><div class="candado">🔒</div><p>Los resultados se revelarán al final del evento</p>' +
+      '<div class="chips">' + datos.filas.slice().sort(function (a, b) { return a.id < b.id ? -1 : 1; })
+        .map(function (f) { return '<span>' + esc(f.nombre) + '</span>'; }).join('') + '</div></div></div>';
+    return;
+  }
+
+  // Animación FLIP: cada fila se desliza a su nueva posición.
+  const previas = {};
+  lista.querySelectorAll('.fila').forEach(function (el) { previas[el.dataset.id] = el.getBoundingClientRect().top; });
+  const maxF = Math.max.apply(null, [1].concat(datos.filas.map(function (f) { return f.final; })));
+  const existentes = {};
+  lista.querySelectorAll('.fila').forEach(function (el) { existentes[el.dataset.id] = el; });
+  const nuevo = document.createDocumentFragment();
+  datos.filas.forEach(function (f) {
+    let el = existentes[f.id];
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'fila'; el.dataset.id = f.id;
+      el.innerHTML = '<div class="pos"></div><div><div class="nom"></div><div class="barra-r"><span style="width:0"></span></div></div><div class="pts"></div>';
+    }
+    el.querySelector('.pos').textContent = ['🥇', '🥈', '🥉'][f.puesto - 1] || f.puesto;
+    el.querySelector('.nom').textContent = f.nombre;
+    el.querySelector('.pts').textContent = f.final.toFixed(1);
+    nuevo.appendChild(el);
+    requestAnimationFrame(function () { el.querySelector('.barra-r span').style.width = (f.final / maxF * 100) + '%'; });
+  });
+  lista.innerHTML = '';
+  lista.appendChild(nuevo);
+  lista.querySelectorAll('.fila').forEach(function (el) {
+    const antes = previas[el.dataset.id];
+    if (antes == null) return;
+    const delta = antes - el.getBoundingClientRect().top;
+    if (!delta) return;
+    el.style.transition = 'none';
+    el.style.transform = 'translateY(' + delta + 'px)';
+    requestAnimationFrame(function () { requestAnimationFrame(function () { el.style.transition = ''; el.style.transform = ''; }); });
+  });
+}
+
+/* ---------- Revelación del podio ---------- */
+function podio() {
+  if (!datos || !datos.filas.length) return;
+  const top = datos.filas.slice(0, 3);
+  const lugar = function (f, n) {
+    if (!f) return '<div class="lugar l' + n + '"></div>';
+    return '<div class="lugar l' + n + '" id="lg' + n + '"><div class="med">' + ['🥇', '🥈', '🥉'][n - 1] + '</div>' +
+      '<div class="n">' + esc(f.nombre) + '</div><div class="e">' + esc(f.equipo) + '</div>' +
+      '<div class="p">' + f.final.toFixed(2) + ' pts</div><div class="pedestal">' + n + '</div></div>';
+  };
+  const ov = document.createElement('div');
+  ov.className = 'podio';
+  ov.innerHTML = '<button class="cerrar">✕ Cerrar (Esc)</button><h2>🏆 ' + esc(datos.evento) + '</h2>' +
+    '<div class="base">' + lugar(top[1], 2) + lugar(top[0], 1) + lugar(top[2], 3) + '</div>';
+  document.body.appendChild(ov);
+  ov.querySelector('.cerrar').onclick = function () { ov.remove(); };
+  [[3, 1200], [2, 3800], [1, 7000]].forEach(function (x) {
+    setTimeout(function () {
+      const el = document.getElementById('lg' + x[0]);
+      if (el) el.classList.add('ver');
+      if (x[0] === 1 && el) { DL.confeti(6000); setTimeout(function () { DL.confeti(5000); }, 1500); }
+    }, x[1]);
+  });
+}
+
+/* ---------- Teclado y controles ---------- */
+document.addEventListener('keydown', function (e) {
+  if (!construido) return;
+  const k = e.key.toLowerCase();
+  if (k === 'h') alternar();
+  else if (k === 'r') podio();
+  else if (k === 'f') pantallaCompleta();
+  else if (k === 'escape') { const p = document.querySelector('.podio'); if (p) p.remove(); }
+});
+let dormir;
+document.addEventListener('mousemove', function () {
+  const c = document.getElementById('ctrl'); if (!c) return;
+  c.classList.remove('dormido'); clearTimeout(dormir);
+  dormir = setTimeout(function () { c.classList.add('dormido'); }, 3000);
+});
+
+function arrancar() {
+  if (!construido) construir();
+  actualizar();
+  clearInterval(timer);
+  timer = setInterval(actualizar, 5000);
+}
+
+if (!DL.configurado()) {
+  raiz.innerHTML = '<div class="login"><div class="caja"><h2>Falta configurar</h2><p>Completa <b>config.js</b> (ver guía).</p></div></div>';
+} else if (Sesion.get()) {
+  arrancar();
+} else {
+  pantallaLogin();
+}
+</script>
+</body>
+</html>

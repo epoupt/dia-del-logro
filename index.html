@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2D366F">
+<title>Día del Logro – Votación</title>
+<link rel="stylesheet" href="estilos.css">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="config.js"></script>
+<script src="comun.js"></script>
+</head>
+<body>
+
+<header class="cabecera">
+  <img class="logo" src="logo.png" alt="" onerror="this.remove()">
+  <div class="sello">Odontología · UPT</div>
+  <h1 id="titulo">Día del Logro</h1>
+  <p id="subtitulo">Votación oficial</p>
+  <div class="usuario" id="usuario"></div>
+</header>
+
+<main id="app">
+  <div class="panel"><span class="cargando"></span></div>
+</main>
+
+<div class="barra" id="barra"><button class="btn dorado" id="btnVotar">Votar por este proyecto</button></div>
+
+<script>
+const { api, esc, Sesion } = DL;
+const app = document.getElementById('app');
+const barra = document.getElementById('barra');
+let D = null, elegido = null;
+
+/* ---------- Utilidades de vista ---------- */
+function panel(html) { app.innerHTML = '<div class="panel">' + html + '</div>'; barra.classList.remove('visible'); }
+function cargando() { panel('<span class="cargando"></span>'); }
+function mostrarError(e) {
+  if (e && e.expirada) return pantallaLogin(e.message);
+  panel('<h2>Ups…</h2><p class="error">' + esc(e.message || e) + '</p><div class="centro"><button class="btn linea" onclick="location.reload()">Reintentar</button></div>');
+}
+
+function pintarUsuario() {
+  const u = document.getElementById('usuario');
+  if (!D) { u.innerHTML = ''; return; }
+  u.innerHTML = (D.foto ? '<img src="' + esc(D.foto) + '" alt="" referrerpolicy="no-referrer">' : '') +
+    '<span>' + esc(D.nombre) + '</span>' + (D.rol ? '<span class="rol">' + esc(D.rol) + '</span>' : '') +
+    '<button onclick="DL.cerrarSesion()">Cambiar cuenta</button>';
+}
+
+/* ---------- Inicio ---------- */
+async function iniciar() {
+  if (!DL.configurado()) {
+    return panel('<h2>Falta configurar</h2><p>Completa <b>config.js</b> con la URL de Apps Script y el Client ID (ver guía).</p>');
+  }
+  if (Sesion.get()) {
+    try { return render(await api('datos')); } catch (e) { if (!e.expirada) return mostrarError(e); }
+  }
+  pantallaLogin();
+}
+
+async function pantallaLogin(mensaje) {
+  D = null; pintarUsuario();
+  let info = null;
+  try { info = await api('info'); } catch (e) {}
+  if (info) document.getElementById('titulo').textContent = info.evento;
+
+  let h = '<h2>¡Bienvenido!</h2>' +
+    '<p>Ingresa con tu cuenta institucional <b>@virtual.upt.pe</b> para votar.<br>' +
+    '<small>Jurados y docentes: usen el correo que registró la oficina.</small></p>';
+  if (mensaje) h += '<p class="error">' + esc(mensaje) + '</p>';
+  if (info && !info.abierta) h += '<p><b>' + esc(info.motivo) + '</b></p>';
+  if (DL.navegadorInterno()) {
+    h += '<div class="aviso-app">⚠️ Parece que abriste el enlace dentro de una app (Instagram, Facebook…). ' +
+         'Si el botón de Google no funciona, toca <b>⋮</b> o <b>Compartir</b> y elige <b>"Abrir en Chrome / Safari"</b>.</div>';
+  }
+  h += '<div class="centro" id="gbtn"></div>';
+  panel(h);
+  DL.botonGoogle(document.getElementById('gbtn'), async function (credencial) {
+    cargando();
+    try {
+      const d = await api('login', { credencial: credencial });
+      Sesion.set(d.sesion);
+      render(d);
+    } catch (e) { pantallaLogin(e.message); }
+  });
+}
+
+function render(d) {
+  D = d;
+  document.getElementById('titulo').textContent = d.evento;
+  pintarUsuario();
+  if (!d.rol) {
+    return panel('<h2>Cuenta no habilitada</h2><p>La cuenta <b>' + esc(d.email) + '</b> no está habilitada para votar.<br>' +
+      'Usa tu correo <b>@' + esc(d.dominios.join(', @')) + '</b>.</p>' +
+      (d.admin ? '<p><a href="pantalla.html">Ir a la pantalla de resultados →</a></p>' : '') +
+      '<div class="centro"><button class="btn linea" onclick="DL.cerrarSesion()">Cambiar de cuenta</button></div>');
+  }
+  if (!d.estado.abierta) return panel('<h2>Votación cerrada</h2><p>' + esc(d.estado.motivo) + '</p>');
+  if (!d.proyectos.length) return panel('<h2>Aún no hay proyectos</h2><p>Vuelve a intentarlo en unos minutos.</p>');
+  if (d.rol === 'Jurado') vistaJurado(); else vistaVoto();
+}
+
+/* ======================= ESTUDIANTES Y DOCENTES ======================= */
+function vistaVoto() {
+  document.getElementById('subtitulo').textContent = 'Elige tu proyecto favorito';
+  if (D.votoActual) return pantallaGracias(D.votoActual, false);
+
+  let h = '<p class="instruccion">Toca <b>un</b> proyecto y confirma tu voto. Solo puedes votar una vez.</p><div class="grilla">';
+  D.proyectos.forEach(function (p, i) {
+    h += '<div class="tarjeta" data-id="' + esc(p.id) + '" style="animation-delay:' + (i * 0.04) + 's">' +
+         '<div class="num">' + (i + 1) + '</div><div class="check">✓</div>' +
+         '<h3>' + esc(p.nombre) + '</h3><small>' + esc(p.equipo) + '</small></div>';
+  });
+  h += '</div><div style="height:90px"></div>';
+  app.innerHTML = h;
+
+  app.querySelectorAll('.tarjeta').forEach(function (t) {
+    t.onclick = function () {
+      app.querySelectorAll('.tarjeta').forEach(function (x) { x.classList.remove('sel'); });
+      t.classList.add('sel');
+      elegido = t.getAttribute('data-id');
+      barra.classList.add('visible');
+    };
+  });
+  document.getElementById('btnVotar').onclick = confirmar;
+}
+
+function confirmar() {
+  const p = D.proyectos.find(function (x) { return x.id === elegido; });
+  if (!p) return;
+  const m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = '<div class="caja"><h3>¿Confirmas tu voto?</h3><p>Votarás por <b>' + esc(p.nombre) + '</b>.<br>' +
+    '<small>No se puede cambiar después.</small></p><p class="msg error" id="mErr"></p>' +
+    '<div class="acciones"><button class="btn dorado" id="mSi">Sí, votar</button><button class="btn linea" id="mNo">Elegir otro</button></div></div>';
+  document.body.appendChild(m);
+  m.querySelector('#mNo').onclick = function () { m.remove(); };
+  m.onclick = function (ev) { if (ev.target === m) m.remove(); };
+  m.querySelector('#mSi').onclick = async function () {
+    const b = this; b.disabled = true; b.textContent = 'Enviando…';
+    try {
+      const r = await api('votar', { proyecto: elegido });
+      m.remove();
+      D.votoActual = r.proyecto;
+      pantallaGracias(r.proyecto, true);
+    } catch (e) {
+      if (e.expirada) { m.remove(); return pantallaLogin(e.message); }
+      b.disabled = false; b.textContent = 'Sí, votar';
+      m.querySelector('#mErr').textContent = e.message;
+    }
+  };
+}
+
+function pantallaGracias(proyecto, celebrar) {
+  panel('<div class="gracias"><div class="circulo"><svg viewBox="0 0 48 48"><path d="M12 25 l8 8 l16 -18"/></svg></div>' +
+    '<h2>¡Gracias por votar!</h2><p>Tu voto fue para<br><b style="color:var(--azul);font-size:1.15rem">' + esc(proyecto) + '</b></p>' +
+    '<p><small>Los resultados se anunciarán en el evento.</small></p></div>');
+  if (celebrar) DL.confeti(3200);
+}
+
+/* ============================== JURADO ============================== */
+function vistaJurado() {
+  document.getElementById('subtitulo').textContent = 'Panel del jurado';
+  let h = '<div class="progreso"><div class="txt"><span>Tu avance</span><span id="pTxt"></span></div><div class="pista"><span id="pBar"></span></div></div>' +
+          '<p class="instruccion">Toca cada proyecto para calificarlo. Puedes corregir una nota mientras la votación esté abierta.</p>';
+  D.proyectos.forEach(function (p, i) {
+    h += '<div class="eval" id="ev_' + esc(p.id) + '" style="animation-delay:' + (i * 0.04) + 's">' +
+         '<div class="cab"><div class="num">' + (i + 1) + '</div><div class="tit"><h3>' + esc(p.nombre) + '</h3><small>' + esc(p.equipo) + '</small></div>' +
+         '<span class="estado"></span></div><div class="cuerpo">';
+    D.criterios.forEach(function (c, ci) {
+      h += '<div class="crit" data-ci="' + ci + '"><div class="nom"><span>' + esc(c.nombre) + '</span><small>0 – ' + c.max + '</small></div>';
+      if (Number.isInteger(c.max) && c.max <= 10) {
+        h += '<div class="pildoras">';
+        for (let v = 0; v <= c.max; v++) h += '<button type="button" data-v="' + v + '">' + v + '</button>';
+        h += '</div>';
+      } else {
+        h += '<input type="number" inputmode="decimal" min="0" max="' + c.max + '" step="0.5">';
+      }
+      h += '</div>';
+    });
+    h += '<div class="subtotal"><span>Puntaje: <b class="sub">–</b> / 100</span><button class="btn guardar">Guardar calificación</button></div>' +
+         '<p class="msg"></p></div></div>';
+  });
+  app.innerHTML = h;
+
+  D.proyectos.forEach(function (p) {
+    const ev = document.getElementById('ev_' + p.id);
+    const prev = D.calificaciones[p.id];
+    const valores = D.criterios.map(function (c) { return prev && prev.detalle[c.nombre] != null ? Number(prev.detalle[c.nombre]) : null; });
+
+    function pintar() {
+      ev.querySelectorAll('.crit').forEach(function (cr) {
+        const ci = Number(cr.dataset.ci);
+        cr.querySelectorAll('.pildoras button').forEach(function (b) { b.classList.toggle('on', Number(b.dataset.v) === valores[ci]); });
+        const inp = cr.querySelector('input');
+        if (inp && document.activeElement !== inp) inp.value = valores[ci] == null ? '' : valores[ci];
+      });
+      const completo = valores.every(function (v) { return v != null; });
+      const suma = valores.reduce(function (a, v) { return a + (v || 0); }, 0);
+      const max = D.criterios.reduce(function (a, c) { return a + c.max; }, 0);
+      ev.querySelector('.sub').textContent = completo ? (Math.round(suma / max * 10000) / 100) : '–';
+    }
+    function estado() {
+      const e = ev.querySelector('.estado'), c = D.calificaciones[p.id];
+      e.textContent = c ? '✓ ' + c.puntaje + ' / 100' : 'Pendiente';
+      e.classList.toggle('ok', !!c);
+    }
+
+    ev.querySelector('.cab').onclick = function () {
+      const abrir = !ev.classList.contains('abierto');
+      app.querySelectorAll('.eval.abierto').forEach(function (x) { x.classList.remove('abierto'); });
+      if (abrir) { ev.classList.add('abierto'); setTimeout(function () { ev.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); }
+    };
+    ev.querySelectorAll('.pildoras button').forEach(function (b) {
+      b.onclick = function () { valores[Number(b.closest('.crit').dataset.ci)] = Number(b.dataset.v); pintar(); };
+    });
+    ev.querySelectorAll('.crit input').forEach(function (inp) {
+      inp.oninput = function () { valores[Number(inp.closest('.crit').dataset.ci)] = inp.value.trim() === '' ? null : Number(inp.value); pintar(); };
+    });
+    ev.querySelector('.guardar').onclick = async function () {
+      const b = this, msg = ev.querySelector('.msg');
+      if (valores.some(function (v) { return v == null || isNaN(v); })) { msg.innerHTML = '<span class="error">Completa todos los criterios.</span>'; return; }
+      b.disabled = true; b.textContent = 'Guardando…'; msg.textContent = '';
+      try {
+        const r = await api('calificar', { proyecto: p.id, valores: valores });
+        D.calificaciones[p.id] = r;
+        estado(); progreso();
+        msg.innerHTML = '<span style="color:var(--ok);font-weight:700">Calificación guardada ✓</span>';
+        setTimeout(function () {
+          ev.classList.remove('abierto');
+          const sig = D.proyectos.find(function (x) { return !D.calificaciones[x.id]; });
+          if (sig) document.getElementById('ev_' + sig.id).querySelector('.cab').click();
+        }, 700);
+      } catch (e) {
+        if (e.expirada) return pantallaLogin(e.message);
+        msg.innerHTML = '<span class="error">' + esc(e.message) + '</span>';
+      }
+      b.disabled = false; b.textContent = 'Guardar calificación';
+    };
+    pintar(); estado();
+  });
+  progreso();
+}
+
+function progreso() {
+  const n = D.proyectos.filter(function (p) { return D.calificaciones[p.id]; }).length, t = D.proyectos.length;
+  document.getElementById('pTxt').textContent = n + ' de ' + t + (n === t ? ' ✅' : '');
+  document.getElementById('pBar').style.width = (t ? n / t * 100 : 0) + '%';
+  if (n === t && t && !progreso.festejado) { progreso.festejado = true; DL.confeti(2500); }
+}
+
+iniciar();
+</script>
+</body>
+</html>
