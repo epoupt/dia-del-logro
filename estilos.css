@@ -158,3 +158,19 @@ main { max-width: 820px; margin: -24px auto 0; padding: 0 16px 60px; position: r
 @keyframes latido { 0% { transform: scale(0); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
 @keyframes trazo { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---------- Categorías ---------- */
+.seccion { margin-bottom: 26px; }
+.cat-titulo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 22px 0 12px; }
+.cat-titulo h2 { margin: 0; font-size: 1.25rem; color: var(--azul); display: flex; align-items: center; gap: 10px; }
+.cat-titulo h2::before { content: ""; width: 6px; height: 22px; border-radius: 3px; background: var(--dorado); }
+.cat-titulo .estado { font-size: .8rem; font-weight: 700; padding: 5px 12px; border-radius: 99px; background: var(--borde); color: var(--suave); }
+.cat-titulo .estado.ok { background: #e3f4ea; color: var(--ok); }
+.votado {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: linear-gradient(180deg, #fff, var(--dorado-cl)); border: 2px solid var(--dorado);
+  border-radius: var(--radio); padding: 14px 18px; margin: 8px 0; text-align: left;
+}
+.votado span { color: var(--suave); font-size: .9rem; }
+.votado b { color: var(--azul-osc); }
+.gracias .votado { max-width: 420px; margin: 8px auto; }

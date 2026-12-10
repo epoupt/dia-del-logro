@@ -103,17 +103,36 @@ function render(d) {
 }
 
 /* ======================= ESTUDIANTES Y DOCENTES ======================= */
-function vistaVoto() {
-  document.getElementById('subtitulo').textContent = 'Elige tu proyecto favorito';
-  if (D.votoActual) return pantallaGracias(D.votoActual, false);
+function proyectosDe(cat) { return D.proyectos.filter(function (p) { return p.categoria === cat; }); }
+function votadas() { return D.categorias.filter(function (c) { return D.votos[c]; }).length; }
 
-  let h = '<p class="instruccion">Toca <b>un</b> proyecto y confirma tu voto. Solo puedes votar una vez.</p><div class="grilla">';
-  D.proyectos.forEach(function (p, i) {
-    h += '<div class="tarjeta" data-id="' + esc(p.id) + '" style="animation-delay:' + (i * 0.04) + 's">' +
-         '<div class="num">' + (i + 1) + '</div><div class="check">✓</div>' +
-         '<h3>' + esc(p.nombre) + '</h3><small>' + esc(p.equipo) + '</small></div>';
+function vistaVoto(enfocar) {
+  document.getElementById('subtitulo').textContent = 'Elige tu favorito en cada categoría';
+  barra.classList.remove('visible'); elegido = null;
+  if (votadas() === D.categorias.length) return pantallaGracias(false);
+
+  const n = votadas(), t = D.categorias.length;
+  let h = '<div class="progreso"><div class="txt"><span>Has votado en</span><span>' + n + ' de ' + t + ' categorías</span></div>' +
+          '<div class="pista"><span style="width:' + (n / t * 100) + '%"></span></div></div>' +
+          '<p class="instruccion">Elige <b>un</b> proyecto por categoría. Cada voto es definitivo.</p>';
+  D.categorias.forEach(function (cat, ci) {
+    const voto = D.votos[cat];
+    h += '<section class="seccion" id="cat_' + ci + '"><div class="cat-titulo"><h2>' + esc(cat) + '</h2>' +
+         '<span class="estado' + (voto ? ' ok">✓ Votaste' : '">Pendiente') + '</span></div>';
+    if (voto) {
+      h += '<div class="votado">Tu voto: <b>' + esc(voto) + '</b></div>';
+    } else {
+      h += '<div class="grilla">';
+      proyectosDe(cat).forEach(function (p, i) {
+        h += '<div class="tarjeta" data-id="' + esc(p.id) + '" style="animation-delay:' + (i * 0.04) + 's">' +
+             '<div class="num">' + (i + 1) + '</div><div class="check">✓</div>' +
+             '<h3>' + esc(p.nombre) + '</h3><small>' + esc(p.equipo) + '</small></div>';
+      });
+      h += '</div>';
+    }
+    h += '</section>';
   });
-  h += '</div><div style="height:90px"></div>';
+  h += '<div style="height:90px"></div>';
   app.innerHTML = h;
 
   app.querySelectorAll('.tarjeta').forEach(function (t) {
@@ -121,10 +140,18 @@ function vistaVoto() {
       app.querySelectorAll('.tarjeta').forEach(function (x) { x.classList.remove('sel'); });
       t.classList.add('sel');
       elegido = t.getAttribute('data-id');
+      const p = D.proyectos.find(function (x) { return x.id === elegido; });
+      document.getElementById('btnVotar').textContent = 'Votar en ' + p.categoria;
       barra.classList.add('visible');
     };
   });
   document.getElementById('btnVotar').onclick = confirmar;
+
+  if (enfocar) {
+    const sig = D.categorias.findIndex(function (c) { return !D.votos[c]; });
+    const el = document.getElementById('cat_' + sig);
+    if (el) setTimeout(function () { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300);
+  }
 }
 
 function confirmar() {
@@ -132,7 +159,7 @@ function confirmar() {
   if (!p) return;
   const m = document.createElement('div');
   m.className = 'modal';
-  m.innerHTML = '<div class="caja"><h3>¿Confirmas tu voto?</h3><p>Votarás por <b>' + esc(p.nombre) + '</b>.<br>' +
+  m.innerHTML = '<div class="caja"><h3>¿Confirmas tu voto?</h3><p>Categoría <b>' + esc(p.categoria) + '</b>:<br>votarás por <b>' + esc(p.nombre) + '</b>.<br>' +
     '<small>No se puede cambiar después.</small></p><p class="msg error" id="mErr"></p>' +
     '<div class="acciones"><button class="btn dorado" id="mSi">Sí, votar</button><button class="btn linea" id="mNo">Elegir otro</button></div></div>';
   document.body.appendChild(m);
@@ -143,8 +170,10 @@ function confirmar() {
     try {
       const r = await api('votar', { proyecto: elegido });
       m.remove();
-      D.votoActual = r.proyecto;
-      pantallaGracias(r.proyecto, true);
+      D.votos[r.categoria] = r.proyecto;
+      if (votadas() === D.categorias.length) return pantallaGracias(true);
+      DL.confeti(1500);
+      vistaVoto(true);
     } catch (e) {
       if (e.expirada) { m.remove(); return pantallaLogin(e.message); }
       b.disabled = false; b.textContent = 'Sí, votar';
@@ -153,9 +182,12 @@ function confirmar() {
   };
 }
 
-function pantallaGracias(proyecto, celebrar) {
+function pantallaGracias(celebrar) {
+  const lista = D.categorias.map(function (c) {
+    return '<div class="votado"><span>' + esc(c) + '</span><b>' + esc(D.votos[c]) + '</b></div>';
+  }).join('');
   panel('<div class="gracias"><div class="circulo"><svg viewBox="0 0 48 48"><path d="M12 25 l8 8 l16 -18"/></svg></div>' +
-    '<h2>¡Gracias por votar!</h2><p>Tu voto fue para<br><b style="color:var(--azul);font-size:1.15rem">' + esc(proyecto) + '</b></p>' +
+    '<h2>¡Gracias por votar!</h2><p>Estos son tus votos:</p>' + lista +
     '<p><small>Los resultados se anunciarán en el evento.</small></p></div>');
   if (celebrar) DL.confeti(3200);
 }
@@ -165,9 +197,16 @@ function vistaJurado() {
   document.getElementById('subtitulo').textContent = 'Panel del jurado';
   let h = '<div class="progreso"><div class="txt"><span>Tu avance</span><span id="pTxt"></span></div><div class="pista"><span id="pBar"></span></div></div>' +
           '<p class="instruccion">Toca cada proyecto para calificarlo. Puedes corregir una nota mientras la votación esté abierta.</p>';
-  D.proyectos.forEach(function (p, i) {
+  D.proyectos.sort(function (a, b) { return D.categorias.indexOf(a.categoria) - D.categorias.indexOf(b.categoria); });
+  let catActual = null, i = 0;
+  D.proyectos.forEach(function (p) {
+    if (p.categoria !== catActual) {
+      catActual = p.categoria; i = 0;
+      h += '<div class="cat-titulo jur"><h2>' + esc(catActual) + '</h2></div>';
+    }
+    i++;
     h += '<div class="eval" id="ev_' + esc(p.id) + '" style="animation-delay:' + (i * 0.04) + 's">' +
-         '<div class="cab"><div class="num">' + (i + 1) + '</div><div class="tit"><h3>' + esc(p.nombre) + '</h3><small>' + esc(p.equipo) + '</small></div>' +
+         '<div class="cab"><div class="num">' + i + '</div><div class="tit"><h3>' + esc(p.nombre) + '</h3><small>' + esc(p.equipo) + '</small></div>' +
          '<span class="estado"></span></div><div class="cuerpo">';
     D.criterios.forEach(function (c, ci) {
       h += '<div class="crit" data-ci="' + ci + '"><div class="nom"><span>' + esc(c.nombre) + '</span><small>0 – ' + c.max + '</small></div>';
