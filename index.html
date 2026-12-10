@@ -209,17 +209,17 @@ function vistaJurado() {
          '<div class="cab"><div class="num">' + i + '</div><div class="tit"><h3>' + esc(p.nombre) + '</h3><small>' + esc(p.equipo) + '</small></div>' +
          '<span class="estado"></span></div><div class="cuerpo">';
     D.criterios.forEach(function (c, ci) {
-      h += '<div class="crit" data-ci="' + ci + '"><div class="nom"><span>' + esc(c.nombre) + '</span><small>0 – ' + c.max + '</small></div>';
-      if (Number.isInteger(c.max) && c.max <= 10) {
+      h += '<div class="crit" data-ci="' + ci + '"><div class="nom"><span>' + esc(c.nombre) + '</span><small>' + (c.min || 0) + ' – ' + c.max + '</small></div>';
+      if (Number.isInteger(c.max) && Number.isInteger(c.min || 0) && c.max - (c.min || 0) <= 10) {
         h += '<div class="pildoras">';
-        for (let v = 0; v <= c.max; v++) h += '<button type="button" data-v="' + v + '">' + v + '</button>';
+        for (let v = (c.min || 0); v <= c.max; v++) h += '<button type="button" data-v="' + v + '">' + v + '</button>';
         h += '</div>';
       } else {
-        h += '<input type="number" inputmode="decimal" min="0" max="' + c.max + '" step="0.5">';
+        h += '<input type="number" inputmode="decimal" min="' + (c.min || 0) + '" max="' + c.max + '" step="0.5">';
       }
       h += '</div>';
     });
-    h += '<div class="subtotal"><span>Puntaje: <b class="sub">–</b> / 100</span><button class="btn guardar">Guardar calificación</button></div>' +
+    h += '<div class="subtotal"><span>Nota: <b class="sub">–</b> / ' + totalRubrica() + '</span><button class="btn guardar">Guardar calificación</button></div>' +
          '<p class="msg"></p></div></div>';
   });
   app.innerHTML = h;
@@ -238,12 +238,11 @@ function vistaJurado() {
       });
       const completo = valores.every(function (v) { return v != null; });
       const suma = valores.reduce(function (a, v) { return a + (v || 0); }, 0);
-      const max = D.criterios.reduce(function (a, c) { return a + c.max; }, 0);
-      ev.querySelector('.sub').textContent = completo ? (Math.round(suma / max * 10000) / 100) : '–';
+      ev.querySelector('.sub').textContent = completo ? redondear(suma) : '–';
     }
     function estado() {
       const e = ev.querySelector('.estado'), c = D.calificaciones[p.id];
-      e.textContent = c ? '✓ ' + c.puntaje + ' / 100' : 'Pendiente';
+      e.textContent = c ? '✓ ' + redondear(c.puntaje * totalRubrica() / 100) + ' / ' + totalRubrica() : 'Pendiente';
       e.classList.toggle('ok', !!c);
     }
 
@@ -282,6 +281,9 @@ function vistaJurado() {
   });
   progreso();
 }
+
+function totalRubrica() { return D.criterios.reduce(function (a, c) { return a + c.max; }, 0); }
+function redondear(n) { return Math.round(n * 100) / 100; }
 
 function progreso() {
   const n = D.proyectos.filter(function (p) { return D.calificaciones[p.id]; }).length, t = D.proyectos.length;
