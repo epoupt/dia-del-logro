@@ -94,10 +94,11 @@ function render(d) {
   if (!d.rol) {
     return panel('<h2>Cuenta no habilitada</h2><p>La cuenta <b>' + esc(d.email) + '</b> no está habilitada para votar.<br>' +
       'Usa tu correo <b>@' + esc(d.dominios.join(', @')) + '</b>.</p>' +
-      (d.admin ? '<p><a href="pantalla.html">Ir a la pantalla de resultados →</a></p>' : '') +
+      (d.admin ? '<p><a href="control.html">Ir al panel de control →</a></p>' : '') +
       '<div class="centro"><button class="btn linea" onclick="DL.cerrarSesion()">Cambiar de cuenta</button></div>');
   }
-  if (!d.estado.abierta) return panel('<h2>Votación cerrada</h2><p>' + esc(d.estado.motivo) + '</p>');
+  if (!d.estado.abierta) return panel('<h2>Votación cerrada</h2><p>' + esc(d.estado.motivo) + '</p>' +
+    '<div class="centro"><a class="btn dorado" href="vivo.html" style="text-decoration:none">Ver ganadores En vivo</a></div>');
   if (!d.proyectos.length) return panel('<h2>Aún no hay proyectos</h2><p>Vuelve a intentarlo en unos minutos.</p>');
   if (d.rol === 'Jurado') vistaJurado(); else vistaVoto();
 }
@@ -188,7 +189,8 @@ function pantallaGracias(celebrar) {
   }).join('');
   panel('<div class="gracias"><div class="circulo"><svg viewBox="0 0 48 48"><path d="M12 25 l8 8 l16 -18"/></svg></div>' +
     '<h2>¡Gracias por votar!</h2><p>Estos son tus votos:</p>' + lista +
-    '<p><small>Los resultados se anunciarán en el evento.</small></p></div>');
+    '<p><small>Los ganadores se revelarán en vivo durante el evento.</small></p>' +
+    '<div class="centro"><a class="btn dorado" href="vivo.html" style="text-decoration:none">⭐ Ver En vivo y seguir a mi equipo</a></div></div>');
   if (celebrar) DL.confeti(3200);
 }
 

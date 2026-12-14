@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cartel – Vota en el Día del Logro</title>
+<script src="qrcode.min.js"></script>
+<script src="config.js"></script>
+<script src="comun.js"></script>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9ebf2; font-family: "Segoe UI", system-ui, Roboto, Arial, sans-serif; color: #1c2140; }
+  .hoja { width: 210mm; height: 297mm; margin: 16px auto; background: #fff; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; box-shadow: 0 10px 40px rgba(0,0,0,.15); }
+  .top { width: 100%; background: linear-gradient(135deg, #1e2450, #2D366F 60%, #3c4790); color: #fff; text-align: center; padding: 16mm 12mm 22mm; position: relative; }
+  .top::after { content: ""; position: absolute; left: -10%; right: -10%; bottom: -14mm; height: 28mm; background: #fff; border-radius: 50% 50% 0 0; }
+  .logo { height: 26mm; margin-bottom: 4mm; }
+  .sello { display: inline-block; font-size: 10pt; letter-spacing: .2em; text-transform: uppercase; color: #BE9C5D; border: 1px solid rgba(190,156,93,.6); padding: 2mm 5mm; border-radius: 99px; }
+  h1 { margin: 5mm 0 0; font-size: 34pt; font-weight: 900; letter-spacing: -.01em; }
+  .grande { font-size: 40pt; font-weight: 900; color: #2D366F; margin: 6mm 0 2mm; position: relative; z-index: 1; }
+  .grande span { color: #BE9C5D; }
+  .qr { padding: 6mm; border: 3mm solid #BE9C5D; border-radius: 8mm; margin: 4mm 0; }
+  #qr img, #qr canvas { width: 92mm !important; height: 92mm !important; display: block; }
+  .url { font-size: 11pt; color: #667090; margin-top: 2mm; word-break: break-all; text-align: center; padding: 0 12mm; }
+  .pasos { display: flex; gap: 6mm; margin: 9mm 12mm 0; }
+  .paso { flex: 1; background: #f5f6fa; border-radius: 5mm; padding: 5mm 4mm; text-align: center; font-size: 12pt; }
+  .paso b { display: grid; place-items: center; width: 11mm; height: 11mm; margin: 0 auto 3mm; border-radius: 50%; background: #2D366F; color: #fff; font-size: 14pt; }
+  .pie { position: absolute; bottom: 0; left: 0; right: 0; background: #2D366F; color: #fff; text-align: center; padding: 5mm; font-size: 12pt; }
+  .pie b { color: #BE9C5D; }
+  .acciones { text-align: center; margin: 16px; }
+  .acciones button { background: #2D366F; color: #fff; border: 0; border-radius: 99px; padding: 14px 28px; font-size: 16px; font-weight: 700; cursor: pointer; }
+  @media print { body { background: #fff; } .hoja { margin: 0; box-shadow: none; } .acciones { display: none; } }
+</style>
+</head>
+<body>
+<div class="acciones"><button onclick="window.print()">🖨 Imprimir / Guardar PDF</button></div>
+<div class="hoja">
+  <div class="top">
+    <img class="logo" src="logo.png" alt="" onerror="this.remove()">
+    <div class="sello">Escuela Profesional de Odontología · UPT</div>
+    <h1 id="evento">Día del Logro</h1>
+  </div>
+  <div class="grande">¡Escanea y <span>vota!</span></div>
+  <div class="qr"><div id="qr"></div></div>
+  <div class="url" id="url"></div>
+  <div class="pasos">
+    <div class="paso"><b>1</b>Escanea el código con la cámara de tu celular</div>
+    <div class="paso"><b>2</b>Ingresa con tu correo <strong>@virtual.upt.pe</strong></div>
+    <div class="paso"><b>3</b>Elige tu proyecto favorito en cada categoría</div>
+  </div>
+  <div class="pie">Categorías: <b>Pre-Clínica</b> · <b>Clínica</b> · <b>Poster</b> &nbsp;—&nbsp; ¡Sigue los resultados en vivo!</div>
+</div>
+<script>
+  const url = new URL('./', location.href).href;
+  document.getElementById('url').textContent = url.replace(/^https?:\/\//, '');
+  try {
+    new QRCode(document.getElementById('qr'), { text: url, width: 700, height: 700, colorDark: '#2D366F', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.H });
+  } catch (e) {
+    document.getElementById('qr').innerHTML = '<img alt="QR" src="https://api.qrserver.com/v1/create-qr-code/?size=700x700&margin=0&color=2D366F&data=' + encodeURIComponent(url) + '">';
+  }
+  // Nombre del evento y categorías reales (si la API responde)
+  if (DL.configurado()) {
+    DL.api('vivo').then(function (d) {
+      document.getElementById('evento').textContent = d.evento;
+      if (d.categorias.length) document.querySelector('.pie').innerHTML = 'Categorías: ' +
+        d.categorias.map(function (c) { return '<b>' + DL.esc(c.nombre) + '</b>'; }).join(' · ') + ' &nbsp;—&nbsp; ¡Sigue los resultados en vivo!';
+    }).catch(function () {});
+  }
+</script>
+</body>
+</html>

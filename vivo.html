@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2D366F">
+<title>Día del Logro – En vivo</title>
+<link rel="stylesheet" href="estilos.css">
+<script src="config.js"></script>
+<script src="comun.js"></script>
+<style>
+  .banner { background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); padding: 18px; text-align: center; margin-bottom: 14px; animation: aparecer .45s ease both; }
+  .banner h2 { margin: 0 0 6px; color: var(--azul); font-size: 1.15rem; }
+  .banner p { margin: 0 0 10px; color: var(--suave); }
+  .banner .btn { display: inline-block; text-decoration: none; }
+  .reloj { font-variant-numeric: tabular-nums; font-weight: 800; color: var(--dorado); font-size: 1.4rem; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
+  .stat { background: #fff; border-radius: 14px; box-shadow: var(--sombra); padding: 12px 6px; text-align: center; }
+  .stat b { display: block; font-size: 1.6rem; color: var(--azul); font-variant-numeric: tabular-nums; }
+  .stat span { font-size: .78rem; color: var(--suave); }
+  .jurado { background: #fff; border-radius: 14px; box-shadow: var(--sombra); padding: 12px 16px; margin-bottom: 18px; }
+  .jurado .txt { display: flex; justify-content: space-between; font-size: .9rem; font-weight: 600; margin-bottom: 8px; }
+  .ganadores { display: grid; gap: 10px; margin-bottom: 18px; }
+  .gan-cat { background: linear-gradient(135deg, var(--azul-osc), var(--azul)); color: #fff; border-radius: var(--radio); padding: 14px 16px; }
+  .gan-cat h3 { margin: 0 0 8px; color: var(--dorado); font-size: 1rem; letter-spacing: .04em; text-transform: uppercase; }
+  .gan-fila { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+  .gan-fila .med { font-size: 1.6rem; }
+  .gan-fila .nom { font-weight: 700; }
+  .gan-fila small { display: block; opacity: .7; font-weight: 400; }
+  .gan-fila.oculto .nom { opacity: .55; font-weight: 400; font-style: italic; }
+  .gan-fila.mio .nom::after { content: " ⭐"; }
+  .tabs { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; position: sticky; top: 0; background: var(--fondo); z-index: 3; }
+  .tabs button { flex: none; border: 2px solid var(--borde); background: #fff; color: var(--azul); border-radius: 99px; padding: 8px 16px; font-weight: 700; cursor: pointer; }
+  .tabs button.on { background: var(--azul); border-color: var(--azul); color: #fff; }
+  .lista { display: grid; gap: 10px; }
+  .proy { background: #fff; border-radius: 14px; box-shadow: var(--sombra); padding: 14px 14px 14px 16px; display: flex; align-items: center; gap: 12px; border: 2px solid transparent; transition: border-color .2s, background .2s; animation: aparecer .35s ease both; }
+  .proy.mio { border-color: var(--dorado); background: linear-gradient(180deg, #fff, var(--dorado-cl)); }
+  .proy .tit { flex: 1; min-width: 0; }
+  .proy h4 { margin: 0; color: var(--azul-osc); font-size: 1rem; }
+  .proy small { color: var(--suave); }
+  .estrella { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--borde); background: #fff; font-size: 1.3rem; cursor: pointer; color: #c9cede; transition: transform .15s; }
+  .proy.mio .estrella { border-color: var(--dorado); color: var(--dorado); }
+  .estrella:active { transform: scale(.88); }
+  .ayuda { text-align: center; color: var(--suave); font-size: .88rem; margin: 4px 0 12px; }
+
+  /* ----- Revelación ----- */
+  .rev { position: fixed; inset: 0; z-index: 50; background: radial-gradient(800px 600px at 50% 20%, #3c4790, #1e2450 60%, #0e1230); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; text-align: center; animation: fundido .3s; overflow-y: auto; }
+  .rev .cat { color: var(--dorado); letter-spacing: .14em; text-transform: uppercase; font-weight: 700; font-size: .9rem; }
+  .rev h2 { margin: 8px 0 18px; font-size: clamp(1.5rem, 6vw, 2.4rem); }
+  .rev .cuenta { font-size: 5.5rem; font-weight: 900; color: var(--dorado); line-height: 1; animation: pulso-num .9s ease both; }
+  @keyframes pulso-num { 0% { transform: scale(1.6); opacity: 0; } 30% { transform: scale(1); opacity: 1; } 100% { transform: scale(.92); opacity: .85; } }
+  .rev .ruleta { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; width: 100%; max-width: 560px; }
+  .rev .ruleta div { background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.12); border-radius: 12px; padding: 12px 8px; font-size: .85rem; font-weight: 600; transition: all .12s; min-height: 58px; display: grid; place-items: center; }
+  .rev .ruleta div.on { background: var(--dorado); border-color: var(--dorado); color: var(--azul-osc); transform: scale(1.06); box-shadow: 0 0 30px rgba(190,156,93,.7); }
+  .rev .ruleta div.mio { border-color: rgba(190,156,93,.7); }
+  .rev .gana { animation: subir .5s ease; }
+  .rev .gana .med { font-size: 5rem; animation: latido .7s ease; }
+  .rev .gana .n { font-size: clamp(1.4rem, 6vw, 2.2rem); font-weight: 900; margin: 6px 0; }
+  .rev .gana .e { opacity: .75; }
+  .rev .tuyo { margin-top: 18px; background: var(--dorado); color: var(--azul-osc); font-weight: 900; font-size: 1.4rem; padding: 14px 22px; border-radius: 16px; animation: latido .8s ease 2; }
+  .rev .cerrar { margin-top: 26px; background: none; color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: 99px; padding: 10px 22px; cursor: pointer; }
+  .rev .sub { opacity: .8; margin-top: 10px; }
+</style>
+</head>
+<body>
+<header class="cabecera">
+  <img class="logo" src="logo.png" alt="" onerror="this.remove()">
+  <div class="sello">En vivo · Odontología UPT</div>
+  <h1 id="titulo">Día del Logro</h1>
+  <p id="subtitulo">Proyectos participantes</p>
+</header>
+<main id="app"><div class="panel"><span class="cargando"></span></div></main>
+<p style="text-align:center;font-size:.8rem;color:#8a90aa;margin:-30px 0 30px"><a href="privacidad.html" style="color:inherit">Privacidad y condiciones</a></p>
+
+<script>
+const { api, esc } = DL;
+const app = document.getElementById('app');
+let D = null, offset = 0, catSel = 0, animando = false, actual = null, cola = [];
+const vistos = new Set(leer('dl_vistos'));
+const mios = new Set(leer('dl_mios'));
+const NOMBRE_PUESTO = { 1: 'PRIMER', 2: 'SEGUNDO', 3: 'TERCER' };
+const MEDALLA = { 1: '🥇', 2: '🥈', 3: '🥉' };
+
+function leer(k) { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } }
+function guardar(k, set) { try { localStorage.setItem(k, JSON.stringify(Array.from(set))); } catch (e) {} }
+function ahora() { return Date.now() + offset; }
+function clave(r) { return r.cat + '|' + r.puesto; }
+
+/* ---------------- Datos ---------------- */
+async function cargar() {
+  try {
+    const t0 = Date.now();
+    const d = await api('vivo');
+    offset = d.ahora - Math.round((t0 + Date.now()) / 2);
+    D = d;
+    pintar();
+    procesar(d.revelados);
+  } catch (e) {
+    if (!D) app.innerHTML = '<div class="panel"><p class="error">' + esc(e.message) + '</p><button class="btn linea" onclick="location.reload()">Reintentar</button></div>';
+  }
+  // Más seguido si hay una revelación por llegar; normal cada ~8-10 s
+  const pendiente = D && D.revelados.some(function (r) { return r.at > ahora() - 5000; });
+  setTimeout(cargar, (pendiente ? 3000 : 8000) + Math.random() * 2000);
+}
+
+/* ---------------- Vista ---------------- */
+function pintar() {
+  document.getElementById('titulo').textContent = D.evento;
+  const cerrada = !D.abierta;
+  const hayRev = D.revelados.some(function (r) { return r.nombre; });
+  let h = '';
+
+  if (D.abierta) {
+    h += '<div class="banner"><h2>🗳️ La votación está abierta</h2>' +
+      (D.cierre ? '<p>Cierra en <span class="reloj" id="reloj">--:--</span></p>' : '<p>¡Elige tu favorito en cada categoría!</p>') +
+      '<a class="btn dorado" href="./">Votar ahora</a></div>';
+  } else if (!hayRev) {
+    h += '<div class="banner"><h2>🔒 La votación cerró</h2><p>Atentos: los ganadores se revelarán aquí, en vivo.</p></div>';
+  }
+
+  const p = D.participacion;
+  h += '<div class="stats"><div class="stat"><b data-n="' + p.votos + '">0</b><span>Votos emitidos</span></div>' +
+       '<div class="stat"><b data-n="' + p.estudiantes + '">0</b><span>Estudiantes</span></div>' +
+       '<div class="stat"><b data-n="' + p.docentes + '">0</b><span>Docentes</span></div></div>' +
+       '<div class="jurado"><div class="txt"><span>⚖️ Calificación del jurado</span><span>' + p.jurado + '%</span></div>' +
+       '<div class="pista"><span style="width:' + p.jurado + '%"></span></div></div>';
+
+  if (cerrada || hayRev) {
+    h += '<div class="ganadores">';
+    D.categorias.forEach(function (c) {
+      h += '<div class="gan-cat"><h3>🏆 ' + esc(c.nombre) + '</h3>';
+      for (let k = 1; k <= D.ganadores; k++) {
+        const r = D.revelados.find(function (x) { return x.cat === c.nombre && x.puesto === k && x.nombre && (vistos.has(clave(x)) || x.at < ahora() - 15000); });
+        h += r ? '<div class="gan-fila' + (mios.has(r.id) ? ' mio' : '') + '"><span class="med">' + MEDALLA[k] + '</span><span class="nom">' + esc(r.nombre) + '<small>' + esc(r.equipo) + '</small></span></div>'
+               : '<div class="gan-fila oculto"><span class="med">' + MEDALLA[k] + '</span><span class="nom">Por revelar…</span></div>';
+      }
+      h += '</div>';
+    });
+    h += '</div>';
+  }
+
+  h += '<p class="ayuda">Toca la ⭐ de tu equipo para seguirlo: si gana, ¡te enterarás primero!</p>';
+  h += '<div class="tabs">' + D.categorias.map(function (c, i) {
+    return '<button class="' + (i === catSel ? 'on' : '') + '" data-i="' + i + '">' + esc(c.nombre) + ' · ' + c.proyectos.length + '</button>';
+  }).join('') + '</div><div class="lista">';
+  const cat = D.categorias[catSel] || { proyectos: [] };
+  cat.proyectos.forEach(function (pr, i) {
+    const mio = mios.has(pr.id);
+    h += '<div class="proy' + (mio ? ' mio' : '') + '" style="animation-delay:' + (i * 0.03) + 's"><div class="tit"><h4>' + esc(pr.nombre) + '</h4><small>' + esc(pr.equipo) + '</small></div>' +
+         '<button class="estrella" data-id="' + esc(pr.id) + '" aria-label="Seguir">' + (mio ? '★' : '☆') + '</button></div>';
+  });
+  h += '</div>';
+  app.innerHTML = h;
+
+  app.querySelectorAll('.stat b').forEach(function (b) { b.dataset.v = pintar.ultimos && pintar.ultimos[b.nextSibling.textContent] || 0; DL.contar(b, Number(b.dataset.n)); });
+  pintar.ultimos = {}; app.querySelectorAll('.stat b').forEach(function (b) { pintar.ultimos[b.nextSibling.textContent] = Number(b.dataset.n); });
+  app.querySelectorAll('.tabs button').forEach(function (b) { b.onclick = function () { catSel = Number(b.dataset.i); pintar(); }; });
+  app.querySelectorAll('.estrella').forEach(function (b) {
+    b.onclick = function () {
+      const id = b.dataset.id;
+      if (mios.has(id)) mios.delete(id); else { mios.add(id); try { navigator.vibrate && navigator.vibrate(30); } catch (e) {} }
+      guardar('dl_mios', mios); pintar();
+    };
+  });
+  reloj();
+}
+
+function reloj() {
+  const el = document.getElementById('reloj');
+  if (!el || !D || !D.cierre) return;
+  const s = Math.max(0, Math.round((D.cierre - ahora()) / 1000));
+  const hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
+  el.textContent = (hh ? hh + ':' : '') + String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+}
+setInterval(reloj, 1000);
+
+/* ---------------- Revelación sincronizada ---------------- */
+function procesar(lista) {
+  lista.forEach(function (r) {
+    const k = clave(r);
+    if (vistos.has(k) || k === actual || cola.some(function (x) { return clave(x) === k; })) return;
+    if (r.at < ahora() - 15000) { vistos.add(k); guardar('dl_vistos', vistos); return; } // llegó tarde: se muestra fijo
+    cola.push(r);
+  });
+  cola.sort(function (a, b) { return a.at - b.at; });
+  if (!animando && cola.length) animar(cola.shift());
+}
+
+function animar(paso) {
+  animando = true; actual = clave(paso);
+  const cat = D.categorias.find(function (c) { return c.nombre === paso.cat; }) || { proyectos: [] };
+  const ov = document.createElement('div');
+  ov.className = 'rev';
+  document.body.appendChild(ov);
+  const titulo = '<div class="cat">' + esc(paso.cat) + '</div><h2>El ' + NOMBRE_PUESTO[paso.puesto] + ' lugar es…</h2>';
+
+  // 1) Cuenta regresiva hasta la hora acordada (igual en todos los celulares)
+  function cuenta() {
+    const falta = Math.ceil((paso.at - ahora()) / 1000);
+    if (falta > 0) {
+      if (cuenta.ultimo !== falta) {
+        cuenta.ultimo = falta;
+        ov.innerHTML = titulo + '<div class="cuenta">' + falta + '</div><p class="sub">Atentos…</p>';
+      }
+      setTimeout(cuenta, 200);
+    } else ruleta();
+  }
+
+  // 2) Ruleta: las tarjetas se iluminan y van frenando
+  function ruleta() {
+    ov.innerHTML = titulo + '<div class="ruleta">' + cat.proyectos.map(function (p) {
+      return '<div class="' + (mios.has(p.id) ? 'mio' : '') + '">' + esc(p.nombre) + '</div>';
+    }).join('') + '</div>';
+    const celdas = ov.querySelectorAll('.ruleta div');
+    const n = celdas.length || 1;
+    let i = Math.floor(Math.random() * n), delay = 70, objetivo = null;
+    const inicio = Date.now();
+    pedirNombre();
+
+    function pedirNombre() {
+      if (paso.nombre) return fijarObjetivo();
+      // Cada celular pregunta en un momento distinto para no saturar al servidor
+      setTimeout(async function intento() {
+        try {
+          const d = await api('vivo');
+          const r = d.revelados.find(function (x) { return clave(x) === clave(paso); });
+          if (r && r.nombre) { Object.assign(paso, r); D.revelados = d.revelados; return fijarObjetivo(); }
+        } catch (e) {}
+        setTimeout(intento, 1500);
+      }, 400 + Math.random() * 3000);
+    }
+    function fijarObjetivo() {
+      objetivo = cat.proyectos.findIndex(function (p) { return p.id === paso.id; });
+      if (objetivo < 0) objetivo = null;
+    }
+    (function girar() {
+      celdas.forEach(function (c) { c.classList.remove('on'); });
+      if (celdas[i]) celdas[i].classList.add('on');
+      const t = Date.now() - inicio;
+      const listo = paso.nombre && t > 6000;
+      if (listo && (objetivo === null || (i === objetivo && delay > 260))) return setTimeout(ganador, 700);
+      if (t > 3500 || listo) delay = Math.min(delay * 1.12, 420);
+      i = (i + 1) % n;
+      setTimeout(girar, delay);
+    })();
+  }
+
+  // 3) Ganador
+  function ganador() {
+    const mio = mios.has(paso.id);
+    ov.innerHTML = '<div class="cat">' + esc(paso.cat) + '</div>' +
+      '<div class="gana"><div class="med">' + MEDALLA[paso.puesto] + '</div><div>' + NOMBRE_PUESTO[paso.puesto] + ' LUGAR</div>' +
+      '<div class="n">' + esc(paso.nombre) + '</div><div class="e">' + esc(paso.equipo) + '</div></div>' +
+      (mio ? '<div class="tuyo">🎉 ¡TU EQUIPO GANÓ! 🎉</div>' : '<p class="sub">¡Felicitaciones al equipo ganador!</p>') +
+      '<button class="cerrar">Continuar</button>';
+    DL.confeti(mio ? 7000 : 4000);
+    if (mio) { setTimeout(function () { DL.confeti(5000); }, 1200); try { navigator.vibrate && navigator.vibrate([200, 100, 200, 100, 500]); } catch (e) {} }
+    vistos.add(clave(paso)); guardar('dl_vistos', vistos);
+    let fin = setTimeout(cerrar, 14000);
+    ov.querySelector('.cerrar').onclick = function () { clearTimeout(fin); cerrar(); };
+  }
+
+  function cerrar() {
+    ov.remove(); animando = false; actual = null; pintar();
+    if (cola.length) animar(cola.shift());
+  }
+
+  if (paso.at > ahora()) cuenta(); else ruleta();
+}
+
+if (!DL.configurado()) app.innerHTML = '<div class="panel"><h2>Falta configurar</h2><p>Completa config.js.</p></div>';
+else cargar();
+</script>
+</body>
+</html>

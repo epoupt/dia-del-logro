@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2D366F">
+<title>Día del Logro – Panel de control</title>
+<link rel="stylesheet" href="estilos.css">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="config.js"></script>
+<script src="comun.js"></script>
+<style>
+  .tarjeta-c { background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); padding: 18px; margin-bottom: 14px; animation: aparecer .4s ease both; }
+  .tarjeta-c h2 { margin: 0 0 12px; font-size: 1.05rem; color: var(--azul); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .pill { font-size: .78rem; font-weight: 800; padding: 5px 12px; border-radius: 99px; }
+  .pill.on { background: #e3f4ea; color: var(--ok); } .pill.off { background: #fde8e8; color: var(--err); }
+  .fila-btn { display: flex; gap: 10px; flex-wrap: wrap; }
+  .fila-btn .btn { flex: 1; min-width: 140px; }
+  .btn.peligro { background: #fff; color: var(--err); border: 2px solid #f3b8b4; }
+  .mini { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
+  .mini b { display: block; font-size: 1.4rem; color: var(--azul); }
+  .mini span { font-size: .72rem; color: var(--suave); }
+  .puesto { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--borde); }
+  .puesto:first-of-type { border-top: 0; }
+  .puesto .med { font-size: 1.6rem; }
+  .puesto .info { flex: 1; min-width: 0; }
+  .puesto .info b { color: var(--azul-osc); }
+  .puesto .info small { display: block; color: var(--suave); }
+  .puesto .btn { min-width: 0; padding: 10px 16px; font-size: .9rem; }
+  .problemas { background: #fff7e6; border: 1px solid #f0d49b; color: #7a5410; border-radius: 12px; padding: 10px 14px; font-size: .88rem; white-space: pre-line; margin-top: 12px; }
+  .curso { background: var(--dorado-cl); border: 2px solid var(--dorado); border-radius: 12px; padding: 12px; text-align: center; font-weight: 700; color: var(--azul-osc); margin-bottom: 14px; }
+  table.det { width: 100%; border-collapse: collapse; font-size: .82rem; margin-top: 6px; }
+  table.det th, table.det td { padding: 7px 5px; border-bottom: 1px solid var(--borde); text-align: right; }
+  table.det th:nth-child(2), table.det td:nth-child(2) { text-align: left; }
+  table.det th { color: var(--suave); font-weight: 600; font-size: .72rem; text-transform: uppercase; }
+  table.det tr.g td { background: var(--dorado-cl); font-weight: 700; }
+  .det-wrap { overflow-x: auto; }
+  .nota { font-size: .8rem; color: var(--suave); margin-top: 8px; }
+  .enlaces { display: flex; gap: 10px; flex-wrap: wrap; }
+  .enlaces a { flex: 1; text-align: center; text-decoration: none; min-width: 140px; }
+</style>
+</head>
+<body>
+<header class="cabecera">
+  <div class="sello">Panel de control · Solo administradores</div>
+  <h1 id="titulo">Día del Logro</h1>
+  <div class="usuario" id="usuario"></div>
+</header>
+<main id="app"><div class="panel"><span class="cargando"></span></div></main>
+
+<script>
+const { api, esc, Sesion } = DL;
+const app = document.getElementById('app');
+let P = null, timer = null, detalle = null, verDetalle = false;
+const MEDALLA = { 1: '🥇', 2: '🥈', 3: '🥉' };
+
+function panelMsg(html) { app.innerHTML = '<div class="panel">' + html + '</div>'; }
+
+function login(msg) {
+  clearInterval(timer);
+  panelMsg('<h2>Panel de control</h2><p>Ingresa con la cuenta <b>administradora</b> del evento.</p>' +
+    (msg ? '<p class="error">' + esc(msg) + '</p>' : '') + '<div class="centro" id="gbtn"></div>');
+  DL.botonGoogle(document.getElementById('gbtn'), async function (credencial) {
+    try {
+      const d = await api('login', { credencial: credencial });
+      Sesion.set(d.sesion);
+      if (!d.admin) { Sesion.clear(); return login('La cuenta ' + d.email + ' no es administradora (hoja Config).'); }
+      document.getElementById('usuario').innerHTML = '<span>' + esc(d.nombre) + '</span><span class="rol">Admin</span><button onclick="DL.cerrarSesion()">Salir</button>';
+      iniciar();
+    } catch (e) { login(e.message); }
+  });
+}
+
+async function refrescar() {
+  try { P = await api('panel'); pintar(); }
+  catch (e) {
+    if (e.expirada || /administradores/.test(e.message)) { Sesion.clear(); return login(e.message); }
+  }
+}
+function iniciar() { refrescar(); clearInterval(timer); timer = setInterval(refrescar, 5000); }
+
+function enCurso() {
+  const t = P.ahora;
+  let r = null;
+  P.categorias.forEach(function (c) { c.revelados.forEach(function (x) { if (x.at > t - 8000) r = { cat: c.nombre, puesto: x.puesto, at: x.at }; }); });
+  return r;
+}
+
+function pintar() {
+  document.getElementById('titulo').textContent = P.evento;
+  const p = P.participacion, curso = enCurso();
+  let h = '';
+
+  if (curso) {
+    const s = Math.max(0, Math.ceil((curso.at - P.ahora) / 1000));
+    h += '<div class="curso">📣 Revelando ' + (curso.puesto === 1 ? '1.º' : curso.puesto + '.º') + ' lugar de ' + esc(curso.cat) +
+         (s ? ' en ' + s + ' s…' : '… mira la vista En vivo') + '</div>';
+  }
+
+  // Estado
+  h += '<div class="tarjeta-c"><h2>Votación <span class="pill ' + (P.abierta ? 'on">ABIERTA' : 'off">CERRADA') + '</span></h2><div class="fila-btn">' +
+       (P.abierta ? '<button class="btn linea" id="bCerrar">■ Cerrar votación</button>'
+                  : '<button class="btn" id="bAbrir">▶ Abrir votación</button>') + '</div>' +
+       (!P.abierta && P.problemas.length ? '<div class="problemas">Para abrir falta:\n' + esc(P.problemas.join('\n')) + '</div>' : '') + '</div>';
+
+  // Participación
+  h += '<div class="tarjeta-c"><h2>Participación</h2><div class="mini">' +
+       '<div><b>' + p.votos + '</b><span>Votos</span></div><div><b>' + p.estudiantes + '</b><span>Estudiantes</span></div>' +
+       '<div><b>' + p.docentes + '</b><span>Docentes</span></div><div><b>' + p.jurado + '%</b><span>Jurado</span></div></div></div>';
+
+  // Revelación
+  h += '<div class="tarjeta-c"><h2>Revelar ganadores</h2>' +
+       (P.abierta ? '<p class="nota">Primero cierra la votación. Se revela del ' + P.ganadores + '.º al 1.º lugar en cada categoría.</p>' : '<p class="nota">Cada anuncio aparece en todos los celulares 10 segundos después de pulsar.</p>');
+  P.categorias.forEach(function (c) {
+    h += '<h3 style="margin:16px 0 4px;color:var(--azul-osc)">' + esc(c.nombre) + '</h3>';
+    for (let k = P.ganadores; k >= 1; k--) {
+      const r = c.revelados.find(function (x) { return x.puesto === k; });
+      const previoListo = c.revelados.some(function (x) { return x.puesto === k + 1; }) || k === P.ganadores;
+      h += '<div class="puesto"><span class="med">' + MEDALLA[k] + '</span><div class="info">';
+      if (r) h += '<b>' + esc(r.nombre) + '</b><small>' + esc(r.equipo) + ' · revelado</small></div>';
+      else {
+        const ok = !P.abierta && previoListo && !curso;
+        h += '<b>' + k + '.º lugar</b><small>' + (previoListo ? 'Listo para revelar' : 'Primero revela el ' + (k + 1) + '.º') + '</small></div>' +
+             '<button class="btn dorado" data-cat="' + esc(c.nombre) + '" data-p="' + k + '"' + (ok ? '' : ' disabled') + '>Revelar</button>';
+      }
+      h += '</div>';
+    }
+  });
+  h += '</div>';
+
+  // Detalle (solo admin)
+  h += '<div class="tarjeta-c"><h2>Resultados detallados <span class="pill on">Solo admin</span></h2>' +
+       '<button class="btn linea" id="bDet" style="width:100%">' + (verDetalle ? 'Ocultar detalle' : '📊 Ver detalle por proyecto') + '</button><div id="det"></div></div>';
+
+  // Enlaces y reinicio
+  h += '<div class="tarjeta-c"><h2>Enlaces</h2><div class="enlaces">' +
+       '<a class="btn linea" href="vivo.html" target="_blank">📱 Ver En vivo</a>' +
+       '<a class="btn linea" href="cartel.html" target="_blank">🖨 Cartel con QR</a></div>' +
+       '<p class="nota" style="margin-top:16px">¿Hiciste una revelación de prueba?</p>' +
+       '<button class="btn peligro" id="bReset" style="width:100%">Reiniciar revelación</button></div>';
+
+  app.innerHTML = h;
+  const on = function (id, fn) { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  on('bAbrir', function () { confirmar('¿Abrir la votación?', 'Estudiantes, docentes y jurado podrán votar.', 'Abrir', function () { return api('abrir'); }); });
+  on('bCerrar', function () { confirmar('¿Cerrar la votación?', 'Nadie podrá votar ni corregir notas. Se calculan los resultados finales.', 'Cerrar votación', function () { return api('cerrar'); }); });
+  on('bReset', function () { confirmar('¿Reiniciar la revelación?', 'Los ganadores volverán a "Por revelar" en todos los celulares. Los votos NO se borran.', 'Reiniciar', function () { return api('reiniciar'); }); });
+  on('bDet', function () { verDetalle = !verDetalle; if (verDetalle) cargarDetalle(); else { detalle = null; pintar(); } });
+  app.querySelectorAll('.puesto .btn').forEach(function (b) {
+    b.onclick = function () {
+      const cat = b.dataset.cat, k = Number(b.dataset.p);
+      confirmar('Revelar ' + k + '.º lugar de ' + cat, 'Se anunciará en todos los celulares dentro de 10 segundos.', 'Revelar ahora', function () { return api('revelar', { categoria: cat, puesto: k }); });
+    };
+  });
+  if (verDetalle) pintarDetalle();
+}
+
+async function cargarDetalle() {
+  document.getElementById('det').innerHTML = '<p class="nota">Cargando…</p>';
+  try { detalle = await api('resultados'); pintarDetalle(); }
+  catch (e) { document.getElementById('det').innerHTML = '<p class="error">' + esc(e.message) + '</p>'; }
+}
+
+function pintarDetalle() {
+  const el = document.getElementById('det');
+  if (!el) return;
+  if (!detalle) { el.innerHTML = '<p class="nota">Cargando…</p>'; return; }
+  const w = detalle.pesos;
+  let h = '';
+  detalle.categorias.forEach(function (c) {
+    h += '<h3 style="margin:16px 0 0;color:var(--azul-osc)">' + esc(c.nombre) + '</h3><div class="det-wrap"><table class="det"><tr><th>#</th><th>Proyecto</th>' +
+         '<th>Jurado</th><th>Est.</th><th>Doc.</th><th>Final</th></tr>';
+    c.filas.forEach(function (f) {
+      h += '<tr' + (f.ganador ? ' class="g"' : '') + '><td>' + f.puesto + '</td><td>' + esc(f.nombre) + '</td>' +
+           '<td>' + f.jurado + '<br><small>' + f.nJurados + ' jur.</small></td>' +
+           '<td>' + f.est + '<br><small>' + f.votosEst + ' v.</small></td>' +
+           '<td>' + f.doc + '<br><small>' + f.votosDoc + ' v.</small></td><td><b>' + f.final + '</b></td></tr>';
+    });
+    h += '</table></div>';
+  });
+  h += '<p class="nota">Escala 0–100 por grupo. Final = ' + w.jurado + '% jurado + ' + w.estudiantes + '% estudiantes + ' + w.docentes + '% docentes. ' +
+       'Actualizado ' + esc(detalle.actualizado) + '. También está en la hoja "Resultados". <a href="#" id="recDet">Actualizar</a></p>';
+  el.innerHTML = h;
+  document.getElementById('recDet').onclick = function (e) { e.preventDefault(); cargarDetalle(); };
+}
+
+function confirmar(titulo, texto, accion, fn) {
+  const m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = '<div class="caja"><h3>' + esc(titulo) + '</h3><p>' + esc(texto) + '</p><p class="msg error" id="mErr" style="white-space:pre-line"></p>' +
+    '<div class="acciones"><button class="btn dorado" id="mSi">' + esc(accion) + '</button><button class="btn linea" id="mNo">Cancelar</button></div></div>';
+  document.body.appendChild(m);
+  m.querySelector('#mNo').onclick = function () { m.remove(); };
+  m.querySelector('#mSi').onclick = async function () {
+    const b = this; b.disabled = true; b.textContent = 'Un momento…';
+    try { P = await fn(); m.remove(); pintar(); }
+    catch (e) {
+      if (e.expirada) { m.remove(); return login(e.message); }
+      b.disabled = false; b.textContent = accion; m.querySelector('#mErr').textContent = e.message;
+    }
+  };
+}
+
+if (!DL.configurado()) panelMsg('<h2>Falta configurar</h2><p>Completa config.js.</p>');
+else if (Sesion.get()) iniciar();
+else login();
+</script>
+</body>
+</html>
