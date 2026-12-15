@@ -98,7 +98,8 @@ function render(d) {
       '<div class="acciones-admin" style="display:flex;flex-direction:column;gap:10px;align-items:center;margin-top:14px">' +
       '<a class="btn dorado" href="control.html" style="text-decoration:none">⚙️ Ir al panel de control</a>' +
       '<a class="btn linea" href="vivo.html" style="text-decoration:none">📱 Ver En vivo</a>' +
-      '<a class="btn linea" href="cartel.html" style="text-decoration:none">🖨 Cartel con QR</a></div>');
+      '<a class="btn linea" href="cartel.html" style="text-decoration:none">🖨 Cartel con QR</a>' +
+      '<a class="btn linea" href="mapa.html" style="text-decoration:none">🗺 Mapa de mesas</a></div>');
   }
   if (!d.rol && d.pendienteDocente) {
     return panel('<h2>Estamos validando tu cuenta</h2><p>Tu correo <b>' + esc(d.email) + '</b> parece de <b>docente</b>, pero tu nombre (' + esc(d.nombre) + ') no aparece todavía en la lista de docentes del evento.</p>' +

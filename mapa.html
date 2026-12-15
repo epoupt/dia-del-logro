@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2D366F">
+<title>Día del Logro – Mapa de mesas</title>
+<link rel="stylesheet" href="estilos.css">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="config.js"></script>
+<script src="comun.js"></script>
+<style>
+  .barra-mapa { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .barra-mapa input { flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 2px solid var(--borde); padding: 0 14px; font-size: 1rem; }
+  .zoom { display: flex; gap: 6px; }
+  .zoom button { width: 44px; height: 44px; border-radius: 12px; border: 2px solid var(--borde); background: #fff; font-size: 1.2rem; font-weight: 800; color: var(--azul); cursor: pointer; }
+  .lienzo { background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); overflow: auto; -webkit-overflow-scrolling: touch; max-height: 70vh; }
+  .lienzo svg { display: block; width: 100%; height: auto; transition: width .25s; }
+  .lienzo .mesa-x { cursor: pointer; transition: fill .2s; }
+  .lienzo .mesa-x.libre, .lienzo .mesa-x.libre path { fill: #e4e7f0 !important; }
+  .lienzo .mesa-x.ocupada, .lienzo .mesa-x.ocupada path { fill: #BE9C5D !important; }
+  .lienzo .mesa-x.mia, .lienzo .mesa-x.mia path { fill: #2D366F !important; }
+  .lienzo .mesa-x.foco, .lienzo .mesa-x.foco path { fill: #e5484d !important; }
+  .lienzo text.num { font: 700 11px "Segoe UI", Arial, sans-serif; fill: #1c2140; pointer-events: none; }
+  .lienzo text.num.claro { fill: #fff; }
+  @keyframes parpadeo { 50% { opacity: .35; } }
+  .lienzo .mesa-x.foco { animation: parpadeo .8s ease 4; }
+  .leyenda { display: flex; flex-wrap: wrap; gap: 12px; font-size: .82rem; color: var(--suave); margin: 10px 2px 16px; }
+  .leyenda i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 5px; }
+  .modo { background: #fff; border-radius: 14px; box-shadow: var(--sombra); padding: 12px 14px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: .9rem; }
+  .modo.org { background: var(--dorado-cl); border: 2px solid var(--dorado); }
+  .modo .btn { min-width: 0; padding: 10px 16px; font-size: .88rem; }
+  .lista-p h3 { margin: 18px 0 8px; color: var(--azul); font-size: 1rem; }
+  .item { background: #fff; border-radius: 12px; box-shadow: var(--sombra); padding: 12px 14px; margin-bottom: 8px; display: flex; gap: 10px; align-items: center; cursor: pointer; }
+  .item .t { flex: 1; min-width: 0; }
+  .item b { color: var(--azul-osc); display: block; }
+  .item small { color: var(--suave); }
+  .item .chip { flex: none; font-size: .75rem; font-weight: 800; padding: 5px 10px; border-radius: 99px; background: var(--dorado-cl); color: #7a5f2c; }
+  .item .chip.no { background: var(--borde); color: var(--suave); }
+  .item.sintema b { color: var(--err); font-style: italic; }
+  .hoja-inf { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #fff; border-radius: 22px 22px 0 0; box-shadow: 0 -10px 40px rgba(20,24,55,.25); padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); max-height: 85vh; overflow-y: auto; animation: subir .25s ease; }
+  .hoja-inf h3 { margin: 0 0 4px; color: var(--azul); }
+  .hoja-inf .x { position: absolute; top: 12px; right: 14px; background: none; border: 0; font-size: 1.4rem; color: var(--suave); cursor: pointer; }
+  .hoja-inf label { display: block; font-weight: 700; font-size: .85rem; margin: 14px 0 6px; color: var(--azul-osc); }
+  .hoja-inf input, .hoja-inf select { width: 100%; height: 46px; border-radius: 12px; border: 2px solid var(--borde); padding: 0 12px; font-size: 1rem; background: #fff; }
+  .hoja-inf .acciones { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+  .fondo-hoja { position: fixed; inset: 0; background: rgba(20,24,55,.35); z-index: 29; }
+  .sep { border: 0; border-top: 1px solid var(--borde); margin: 18px 0 4px; }
+</style>
+</head>
+<body>
+<header class="cabecera">
+  <img class="logo" src="logo.png" alt="" onerror="this.remove()">
+  <div class="sello">Mapa de mesas · Odontología UPT</div>
+  <h1 id="titulo">Día del Logro</h1>
+  <p id="subtitulo">¿Dónde está cada proyecto?</p>
+</header>
+<main id="app"><div class="panel"><span class="cargando"></span></div></main>
+<p style="text-align:center;font-size:.85rem;margin:-30px 0 30px"><a href="vivo.html" style="color:var(--azul)">← Volver a En vivo</a></p>
+
+<script>
+const { api, esc, Sesion } = DL;
+const app = document.getElementById('app');
+const mios = new Set((function () { try { return JSON.parse(localStorage.getItem('dl_mios')) || []; } catch (e) { return []; } })());
+let M = null, ORG = false, svgTexto = null, zoom = 1, busqueda = '';
+const RE_MESA = /^(mesa|stand)[-_ ]?\d/i;
+
+/* ---------------- Carga ---------------- */
+async function cargarSVG() {
+  try {
+    const r = await fetch('mapa.svg', { cache: 'no-cache' });
+    if (!r.ok) throw 0;
+    svgTexto = await r.text();
+  } catch (e) { svgTexto = null; }
+}
+
+async function cargarDatos() {
+  if (ORG) {
+    try { M = await api('mapaOrg'); }
+    catch (e) { if (e.expirada || /organizadores/.test(e.message)) { ORG = false; recordarOrg(false); M = await api('mapa'); } else throw e; }
+  } else M = await api('mapa');
+}
+
+async function iniciar() {
+  try {
+    await cargarSVG();
+    if (Sesion.get() && modoOrgGuardado()) { ORG = true; }
+    await cargarDatos();
+    pintar();
+  } catch (e) {
+    app.innerHTML = '<div class="panel"><p class="error">' + esc(e.message) + '</p><button class="btn linea" onclick="location.reload()">Reintentar</button></div>';
+  }
+  setInterval(async function () {
+    if (document.querySelector('.hoja-inf')) return;
+    try { await cargarDatos(); pintarMapa(); pintarLista(); } catch (e) {}
+  }, 20000);
+}
+
+/* ---------------- Utilidades ---------------- */
+function modoOrgGuardado() { try { return sessionStorage.getItem('dl_org') === '1'; } catch (e) { return false; } }
+function recordarOrg(v) { try { if (v) sessionStorage.setItem('dl_org', '1'); else sessionStorage.removeItem('dl_org'); } catch (e) {} }
+function nombreMesa(id) { const m = String(id).match(/(\d+)/); return m ? 'Mesa ' + Number(m[1]) : String(id).replace(/^zona[-_ ]?/i, 'Zona ').toUpperCase(); }
+function proyectoEnMesa(id) { return M.proyectos.find(function (p) { return p.mesas.indexOf(id) >= 0; }); }
+function textoMesas(p) { return p.mesas.length ? p.mesas.map(nombreMesa).join(', ') : 'Sin mesa'; }
+function alerta(msg) {
+  const d = document.createElement('div');
+  d.className = 'modal'; d.innerHTML = '<div class="caja"><p>' + esc(msg) + '</p><div class="acciones"><button class="btn">OK</button></div></div>';
+  document.body.appendChild(d); d.querySelector('button').onclick = function () { d.remove(); };
+}
+
+/* ---------------- Vista ---------------- */
+function pintar() {
+  document.getElementById('titulo').textContent = M.evento;
+  let h = '';
+  h += ORG ? '<div class="modo org"><span>✏️ <b>Modo organizador</b><br><small>Toca una mesa para asignar un proyecto.</small></span><button class="btn linea" id="bSalir">Salir</button></div>'
+           : '<div class="modo"><span>¿Eres organizador del evento?</span><button class="btn linea" id="bOrg">Ingresar</button></div>';
+  h += '<div class="barra-mapa"><input id="buscar" type="search" placeholder="Buscar proyecto o equipo…" value="' + esc(busqueda) + '">' +
+       '<div class="zoom"><button id="zMenos" aria-label="Alejar">−</button><button id="zMas" aria-label="Acercar">+</button></div></div>';
+  h += svgTexto ? '<div class="lienzo" id="lienzo"></div>' : '<div class="panel"><p>El mapa aún no está disponible.</p></div>';
+  h += '<div class="leyenda"><span><i style="background:#BE9C5D"></i>Con proyecto</span><span><i style="background:#e4e7f0"></i>Libre</span><span><i style="background:#2D366F"></i>Tu equipo ⭐</span></div>';
+  h += '<div class="lista-p" id="lista"></div>';
+  app.innerHTML = h;
+
+  if (svgTexto) {
+    document.getElementById('lienzo').innerHTML = svgTexto;
+    const svg = document.querySelector('#lienzo svg');
+    svg.removeAttribute('width'); svg.removeAttribute('height');
+    prepararMesas(svg);
+  }
+  document.getElementById('buscar').oninput = function () { busqueda = this.value; pintarLista(); resaltarBusqueda(); };
+  document.getElementById('zMas').onclick = function () { zoom = Math.min(3, zoom + 0.5); aplicarZoom(); };
+  document.getElementById('zMenos').onclick = function () { zoom = Math.max(1, zoom - 0.5); aplicarZoom(); };
+  const bOrg = document.getElementById('bOrg'); if (bOrg) bOrg.onclick = loginOrg;
+  const bSalir = document.getElementById('bSalir'); if (bSalir) bSalir.onclick = function () { recordarOrg(false); DL.cerrarSesion(); };
+  aplicarZoom(); pintarMapa(); pintarLista();
+}
+
+function aplicarZoom() { const s = document.querySelector('#lienzo svg'); if (s) s.style.width = (zoom * 100) + '%'; }
+
+function prepararMesas(svg) {
+  const capa = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  svg.appendChild(capa);
+  svg.querySelectorAll('[id]').forEach(function (el) {
+    if (!RE_MESA.test(el.id) || el.tagName.toLowerCase() === 'svg') return;
+    el.classList.add('mesa-x');
+    el.addEventListener('click', function (ev) { ev.stopPropagation(); tocarMesa(el.id); });
+    // Un número en cada mitad de la mesa (si la mesa está formada por varias piezas)
+    const piezas = el.tagName.toLowerCase() === 'g' ? el.querySelectorAll('path, rect, polygon') : [];
+    const numero = (el.id.match(/(\d+)/) || [, el.id])[1].replace(/^0+(?=\d)/, '');
+    (piezas.length ? Array.prototype.slice.call(piezas) : [el]).forEach(function (pz) {
+      try {
+        const b = pz.getBBox();
+        const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        t.setAttribute('x', b.x + b.width / 2); t.setAttribute('y', b.y + b.height / 2 + 4);
+        t.setAttribute('text-anchor', 'middle'); t.setAttribute('class', 'num'); t.dataset.mesa = el.id;
+        t.textContent = numero;
+        capa.appendChild(t);
+      } catch (e) {}
+    });
+  });
+}
+
+function pintarMapa() {
+  document.querySelectorAll('#lienzo .mesa-x').forEach(function (el) {
+    const p = proyectoEnMesa(el.id);
+    el.classList.toggle('ocupada', !!p && !mios.has(p.id));
+    el.classList.toggle('mia', !!p && mios.has(p.id));
+    el.classList.toggle('libre', !p);
+    document.querySelectorAll('#lienzo text.num[data-mesa="' + el.id + '"]').forEach(function (t) {
+      t.classList.toggle('claro', !!p && mios.has(p.id));
+    });
+  });
+  resaltarBusqueda();
+}
+
+function resaltarBusqueda() {
+  const q = busqueda.trim().toLowerCase();
+  document.querySelectorAll('#lienzo .mesa-x.foco').forEach(function (el) { el.classList.remove('foco'); });
+  if (q.length < 2) return;
+  let primero = null;
+  M.proyectos.forEach(function (p) {
+    if ((p.nombre + ' ' + p.equipo).toLowerCase().indexOf(q) < 0) return;
+    p.mesas.forEach(function (m) { const el = document.getElementById(m); if (el) { el.classList.add('foco'); primero = primero || el; } });
+  });
+  if (primero && primero.scrollIntoView) primero.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+}
+
+function pintarLista() {
+  const el = document.getElementById('lista'); if (!el) return;
+  const q = busqueda.trim().toLowerCase();
+  const cats = M.categorias.length ? M.categorias.slice() : [];
+  M.proyectos.forEach(function (p) { if (cats.indexOf(p.categoria) < 0) cats.push(p.categoria); });
+  let h = '';
+  if (ORG) {
+    const sin = M.proyectos.filter(function (p) { return !p.nombre; }).length;
+    if (sin) h += '<div class="aviso-app">⚠️ Hay <b>' + sin + '</b> grupo(s) sin tema. No aparecen en la votación hasta que tengan nombre: tócalos para ponérselo.</div>';
+  }
+  cats.forEach(function (c) {
+    const ps = M.proyectos.filter(function (p) { return p.categoria === c && (!q || (p.nombre + ' ' + p.equipo).toLowerCase().indexOf(q) >= 0); });
+    if (!ps.length) return;
+    h += '<h3>' + esc(c || 'Sin categoría') + '</h3>';
+    ps.forEach(function (p) {
+      h += '<div class="item' + (p.nombre ? '' : ' sintema') + '" data-id="' + esc(p.id) + '"><div class="t"><b>' + (mios.has(p.id) ? '⭐ ' : '') + esc(p.nombre || 'Sin tema – toca para ponerlo') + '</b><small>' + esc(p.equipo) + '</small></div>' +
+           '<span class="chip' + (p.mesas.length ? '' : ' no') + '">' + esc(textoMesas(p)) + '</span></div>';
+    });
+  });
+  el.innerHTML = h || '<p class="ayuda">No hay coincidencias.</p>';
+  el.querySelectorAll('.item').forEach(function (it) {
+    it.onclick = function () {
+      const p = M.proyectos.find(function (x) { return x.id === it.dataset.id; });
+      if (ORG) return editarProyecto(p);
+      if (p.mesas.length) { busqueda = p.nombre; document.getElementById('buscar').value = p.nombre; resaltarBusqueda(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    };
+  });
+}
+
+/* ---------------- Interacción ---------------- */
+function hoja(html) {
+  cerrarHoja();
+  const f = document.createElement('div'); f.className = 'fondo-hoja'; f.onclick = cerrarHoja;
+  const d = document.createElement('div'); d.className = 'hoja-inf'; d.innerHTML = '<button class="x" aria-label="Cerrar">✕</button>' + html;
+  document.body.appendChild(f); document.body.appendChild(d);
+  d.querySelector('.x').onclick = cerrarHoja;
+  return d;
+}
+function cerrarHoja() { document.querySelectorAll('.hoja-inf, .fondo-hoja').forEach(function (x) { x.remove(); }); }
+
+function tocarMesa(id) {
+  const p = proyectoEnMesa(id);
+  if (!ORG) {
+    hoja('<h3>' + esc(nombreMesa(id)) + '</h3>' + (p
+      ? '<p style="font-size:1.1rem;margin:10px 0 4px"><b>' + esc(p.nombre) + '</b></p><p style="color:var(--suave);margin:0">' + esc(p.equipo) + (p.categoria ? ' · ' + esc(p.categoria) : '') + '</p>' +
+        '<div class="acciones"><button class="btn dorado" id="hSeguir">' + (mios.has(p.id) ? '★ Dejar de seguir' : '☆ Seguir a este equipo') + '</button></div>'
+      : '<p style="color:var(--suave)">Mesa libre.</p>'));
+    const b = document.getElementById('hSeguir');
+    if (b) b.onclick = function () {
+      if (mios.has(p.id)) mios.delete(p.id); else mios.add(p.id);
+      try { localStorage.setItem('dl_mios', JSON.stringify(Array.from(mios))); } catch (e) {}
+      cerrarHoja(); pintarMapa(); pintarLista();
+    };
+    return;
+  }
+  // Modo organizador: asignar
+  const opciones = M.proyectos.slice().sort(function (a, b) { return (a.categoria + a.nombre).localeCompare(b.categoria + b.nombre); })
+    .map(function (x) {
+      const mesasOtras = x.mesas.filter(function (m) { return m !== id; });
+      return '<option value="' + esc(x.id) + '"' + (p && p.id === x.id ? ' selected' : '') + '>' +
+        esc((x.categoria ? x.categoria + ' · ' : '') + (x.nombre || '(sin tema) ' + x.equipo) + (mesasOtras.length ? ' [' + mesasOtras.map(nombreMesa).join(', ') + ']' : '')) + '</option>';
+    }).join('');
+  const d = hoja('<h3>' + esc(nombreMesa(id)) + '</h3><p style="color:var(--suave);margin:0">' + (p ? 'Ahora: <b>' + esc(p.nombre || '(sin tema) ' + p.equipo) + '</b>' : 'Mesa libre') + '</p>' +
+    '<label>Proyecto en esta mesa</label><input id="hFiltro" type="search" placeholder="Filtrar la lista…">' +
+    '<select id="hSel" size="7" style="height:auto;padding:6px"><option value="">— Mesa libre —</option>' + opciones + '</select>' +
+    '<p class="msg error" id="hErr"></p><div class="acciones"><button class="btn dorado" id="hGuardar">Guardar</button>' +
+    (p ? '<button class="btn linea" id="hEditar">✏️ Editar nombre del proyecto</button><button class="btn peligro" id="hLiberar" style="background:#fff;color:var(--err);border:2px solid #f3b8b4">Liberar mesa</button>' : '') + '</div>');
+  const sel = d.querySelector('#hSel');
+  d.querySelector('#hFiltro').oninput = function () {
+    const q = this.value.toLowerCase();
+    Array.prototype.forEach.call(sel.options, function (o, i) { if (i) o.hidden = q && o.textContent.toLowerCase().indexOf(q) < 0; });
+  };
+  const guardar = async function (proyecto) {
+    const b = d.querySelector('#hGuardar'); b.disabled = true; b.textContent = 'Guardando…';
+    try {
+      M = await api('asignarMesa', { mesa: id, proyecto: proyecto });
+      cerrarHoja(); pintarMapa(); pintarLista();
+      const nuevo = M.proyectos.find(function (x) { return x.id === proyecto; });
+      if (nuevo && !nuevo.nombre) editarProyecto(nuevo);
+    } catch (e) {
+      if (e.expirada) { cerrarHoja(); ORG = false; return loginOrg(); }
+      b.disabled = false; b.textContent = 'Guardar'; d.querySelector('#hErr').textContent = e.message;
+    }
+  };
+  d.querySelector('#hGuardar').onclick = function () { guardar(sel.value); };
+  const lib = d.querySelector('#hLiberar'); if (lib) lib.onclick = function () { guardar(''); };
+  const ed = d.querySelector('#hEditar'); if (ed) ed.onclick = function () { editarProyecto(p); };
+}
+
+function editarProyecto(p) {
+  const cats = M.categorias.map(function (c) { return '<option' + (c === p.categoria ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('');
+  const d = hoja('<h3>' + (p.nombre ? 'Editar proyecto' : 'Poner tema al grupo') + '</h3><p style="color:var(--suave);margin:0">' + esc(p.id) + ' · ' + esc(textoMesas(p)) + '</p>' +
+    '<label>Nombre del proyecto (tema)</label><input id="eNom" maxlength="150" value="' + esc(p.nombre) + '" placeholder="Ej. Prevalencia de caries en escolares">' +
+    '<label>Equipo / integrantes</label><input id="eEq" maxlength="300" value="' + esc(p.equipo) + '">' +
+    '<label>Categoría</label><select id="eCat">' + cats + '</select>' +
+    '<p class="msg error" id="eErr"></p><div class="acciones"><button class="btn dorado" id="eOk">Guardar proyecto</button></div>' +
+    '<p class="nota" style="font-size:.8rem;color:var(--suave)">El cambio se refleja en la votación en unos segundos. Los votos ya emitidos se mantienen.</p>');
+  d.querySelector('#eNom').focus();
+  d.querySelector('#eOk').onclick = async function () {
+    const b = this; b.disabled = true; b.textContent = 'Guardando…';
+    try {
+      M = await api('editarProyecto', { id: p.id, nombre: d.querySelector('#eNom').value, equipo: d.querySelector('#eEq').value, categoria: d.querySelector('#eCat').value });
+      cerrarHoja(); pintarMapa(); pintarLista();
+    } catch (e) {
+      if (e.expirada) { cerrarHoja(); ORG = false; return loginOrg(); }
+      b.disabled = false; b.textContent = 'Guardar proyecto'; d.querySelector('#eErr').textContent = e.message;
+    }
+  };
+}
+
+function loginOrg() {
+  const d = hoja('<h3>Ingreso de organizadores</h3><p style="color:var(--suave)">Usa tu correo institucional. Debe estar en la lista de organizadores (hoja Config).</p><p class="msg error" id="lErr"></p><div class="centro" id="gbtn"></div>');
+  DL.botonGoogle(d.querySelector('#gbtn'), async function (credencial) {
+    try {
+      const r = await api('login', { credencial: credencial });
+      if (!r.organizador) { d.querySelector('#lErr').textContent = 'La cuenta ' + r.email + ' no es organizadora.'; return; }
+      Sesion.set(r.sesion); ORG = true; recordarOrg(true); cerrarHoja();
+      await cargarDatos(); pintar();
+    } catch (e) { d.querySelector('#lErr').textContent = e.message; }
+  });
+}
+
+if (!DL.configurado()) app.innerHTML = '<div class="panel"><h2>Falta configurar</h2><p>Completa config.js.</p></div>';
+else iniciar();
+</script>
+</body>
+</html>

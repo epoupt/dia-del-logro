@@ -9,7 +9,7 @@
 <script src="comun.js"></script>
 <style>
   @page { size: A4 portrait; margin: 0; }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
   body { margin: 0; background: #e9ebf2; font-family: "Segoe UI", system-ui, Roboto, Arial, sans-serif; color: #1c2140; }
   .hoja { width: 210mm; height: 297mm; margin: 16px auto; background: #fff; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; box-shadow: 0 10px 40px rgba(0,0,0,.15); }
   .top { width: 100%; background: linear-gradient(135deg, #1e2450, #2D366F 60%, #3c4790); color: #fff; text-align: center; padding: 16mm 12mm 22mm; position: relative; }
