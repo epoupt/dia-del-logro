@@ -2,6 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="icono.png">
+<link rel="apple-touch-icon" href="icono.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2D366F">
 <title>Día del Logro – Panel de control</title>
@@ -10,6 +12,7 @@
 <script src="config.js"></script>
 <script src="comun.js"></script>
 <style>
+  .quieto .tarjeta-c { animation: none; }
   .tarjeta-c { background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); padding: 18px; margin-bottom: 14px; animation: aparecer .4s ease both; }
   .tarjeta-c h2 { margin: 0 0 12px; font-size: 1.05rem; color: var(--azul); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .pill { font-size: .78rem; font-weight: 800; padding: 5px 12px; border-radius: 99px; }
@@ -42,16 +45,22 @@
 </head>
 <body>
 <header class="cabecera">
-  <div class="sello">Panel de control · Solo administradores</div>
+  <img class="logo" src="escudo.png" alt="Escudo de la Universidad Privada de Tacna" onerror="this.remove()">
+  <div class="escuela"><small>Universidad Privada de Tacna</small>Escuela Profesional de Odontología</div>
   <h1 id="titulo">Día del Logro</h1>
+  <p>⚙️ Panel de control · Solo administradores</p>
   <div class="usuario" id="usuario"></div>
 </header>
 <main id="app"><div class="panel"><span class="cargando"></span></div></main>
+<footer class="acreditacion">
+  <div class="acred"><span>Escuela acreditada por</span><img src="sineace.png" alt="Sineace" onerror="this.remove()"></div>
+  <a href="privacidad.html">Privacidad y condiciones</a>
+</footer>
 
 <script>
 const { api, esc, Sesion } = DL;
 const app = document.getElementById('app');
-let P = null, timer = null, detalle = null, verDetalle = false;
+let P = null, timer = null, detalle = null, verDetalle = false, firma = '';
 const MEDALLA = { 1: '🥇', 2: '🥈', 3: '🥉' };
 
 function panelMsg(html) { app.innerHTML = '<div class="panel">' + html + '</div>'; }
@@ -72,7 +81,13 @@ function login(msg) {
 }
 
 async function refrescar() {
-  try { P = await api('panel'); pintar(); }
+  try {
+    const nuevo = await api('panel');
+    const f = JSON.stringify(Object.assign({}, nuevo, { ahora: 0 }));
+    P = nuevo;
+    // Solo se redibuja si algo cambió (o si hay una revelación en curso, por la cuenta regresiva)
+    if (f !== firma || enCurso()) { firma = f; pintar(); }
+  }
   catch (e) {
     if (e.expirada || /administradores/.test(e.message)) { Sesion.clear(); return login(e.message); }
   }
@@ -141,6 +156,7 @@ function pintar() {
        '<button class="btn peligro" id="bReset" style="width:100%">Reiniciar revelación</button></div>';
 
   app.innerHTML = h;
+  setTimeout(function () { app.classList.add('quieto'); }, 500);
   const on = function (id, fn) { const el = document.getElementById(id); if (el) el.onclick = fn; };
   on('bAbrir', function () { confirmar('¿Abrir la votación?', 'Estudiantes, docentes y jurado podrán votar.', 'Abrir', function () { return api('abrir'); }); });
   on('bCerrar', function () { confirmar('¿Cerrar la votación?', 'Nadie podrá votar ni corregir notas. Se calculan los resultados finales.', 'Cerrar votación', function () { return api('cerrar'); }); });

@@ -2,6 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="icono.png">
+<link rel="apple-touch-icon" href="icono.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cartel – Vota en el Día del Logro</title>
 <script src="qrcode.min.js"></script>
@@ -12,21 +14,24 @@
   * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
   body { margin: 0; background: #e9ebf2; font-family: "Segoe UI", system-ui, Roboto, Arial, sans-serif; color: #1c2140; }
   .hoja { width: 210mm; height: 297mm; margin: 16px auto; background: #fff; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; box-shadow: 0 10px 40px rgba(0,0,0,.15); }
-  .top { width: 100%; background: linear-gradient(135deg, #1e2450, #2D366F 60%, #3c4790); color: #fff; text-align: center; padding: 16mm 12mm 22mm; position: relative; }
+  .top { width: 100%; background: linear-gradient(135deg, #1e2450, #2D366F 60%, #3c4790); color: #fff; text-align: center; padding: 10mm 12mm 18mm; position: relative; }
   .top::after { content: ""; position: absolute; left: -10%; right: -10%; bottom: -14mm; height: 28mm; background: #fff; border-radius: 50% 50% 0 0; }
-  .logo { height: 26mm; margin-bottom: 4mm; }
-  .sello { display: inline-block; font-size: 10pt; letter-spacing: .2em; text-transform: uppercase; color: #BE9C5D; border: 1px solid rgba(190,156,93,.6); padding: 2mm 5mm; border-radius: 99px; }
-  h1 { margin: 5mm 0 0; font-size: 34pt; font-weight: 900; letter-spacing: -.01em; }
-  .grande { font-size: 40pt; font-weight: 900; color: #2D366F; margin: 6mm 0 2mm; position: relative; z-index: 1; }
-  .grande span { color: #BE9C5D; }
+  .logo { height: 26mm; width: auto; background: #fff; border-radius: 4mm; padding: 1.5mm 2.5mm; margin-bottom: 3mm; }
+  .acred { display: flex; align-items: center; justify-content: center; gap: 4mm; margin-top: 5mm; font-size: 12pt; font-weight: 700; color: #2D366F; }
+  .acred img { height: 13mm; width: auto; }
+  .escuela { color: #F3D79C; font-weight: 800; font-size: 20pt; line-height: 1.2; }
+  .escuela small { display: block; color: #fff; font-size: 11pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 1mm; }
+  h1 { margin: 3mm 0 0; font-size: 32pt; font-weight: 900; letter-spacing: -.01em; }
+  .grande { font-size: 36pt; font-weight: 900; color: #2D366F; margin: 2mm 0 1mm; position: relative; z-index: 1; }
+  .grande span { color: #8C6A28; }
   .qr { padding: 6mm; border: 3mm solid #BE9C5D; border-radius: 8mm; margin: 4mm 0; }
-  #qr img, #qr canvas { width: 92mm !important; height: 92mm !important; display: block; }
-  .url { font-size: 11pt; color: #667090; margin-top: 2mm; word-break: break-all; text-align: center; padding: 0 12mm; }
-  .pasos { display: flex; gap: 6mm; margin: 9mm 12mm 0; }
-  .paso { flex: 1; background: #f5f6fa; border-radius: 5mm; padding: 5mm 4mm; text-align: center; font-size: 12pt; }
+  #qr img, #qr canvas { width: 80mm !important; height: 80mm !important; display: block; }
+  .url { font-size: 12pt; color: #4f5875; margin-top: 2mm; word-break: break-all; text-align: center; padding: 0 12mm; }
+  .pasos { display: flex; gap: 6mm; margin: 6mm 12mm 0; }
+  .paso { flex: 1; background: #f5f6fa; border-radius: 5mm; padding: 4mm; text-align: center; font-size: 13pt; color: #1c2140; }
   .paso b { display: grid; place-items: center; width: 11mm; height: 11mm; margin: 0 auto 3mm; border-radius: 50%; background: #2D366F; color: #fff; font-size: 14pt; }
   .pie { position: absolute; bottom: 0; left: 0; right: 0; background: #2D366F; color: #fff; text-align: center; padding: 5mm; font-size: 12pt; }
-  .pie b { color: #BE9C5D; }
+  .pie b { color: #F3D79C; }
   .acciones { text-align: center; margin: 16px; }
   .acciones button { background: #2D366F; color: #fff; border: 0; border-radius: 99px; padding: 14px 28px; font-size: 16px; font-weight: 700; cursor: pointer; }
   @media print { body { background: #fff; } .hoja { margin: 0; box-shadow: none; } .acciones { display: none; } }
@@ -36,8 +41,8 @@
 <div class="acciones"><button onclick="window.print()">🖨 Imprimir / Guardar PDF</button></div>
 <div class="hoja">
   <div class="top">
-    <img class="logo" src="logo.png" alt="" onerror="this.remove()">
-    <div class="sello">Escuela Profesional de Odontología · UPT</div>
+    <img class="logo" src="escudo.png" alt="Escudo de la Universidad Privada de Tacna" onerror="this.remove()">
+    <div class="escuela"><small>Universidad Privada de Tacna</small>Escuela Profesional de Odontología</div>
     <h1 id="evento">Día del Logro</h1>
   </div>
   <div class="grande">¡Escanea y <span>vota!</span></div>
@@ -48,6 +53,7 @@
     <div class="paso"><b>2</b>Ingresa con tu correo <strong>@virtual.upt.pe</strong></div>
     <div class="paso"><b>3</b>Elige tu proyecto favorito en cada categoría</div>
   </div>
+  <div class="acred"><span>Escuela acreditada por</span><img src="sineace.png" alt="Sineace" onerror="this.remove()"></div>
   <div class="pie">Categorías: <b>Pre-Clínica</b> · <b>Clínica</b> · <b>Poster</b> &nbsp;—&nbsp; ¡Sigue los resultados en vivo!</div>
 </div>
 <script>

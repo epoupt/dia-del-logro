@@ -2,6 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="icono.png">
+<link rel="apple-touch-icon" href="icono.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2D366F">
 <title>Día del Logro – Mapa de mesas</title>
@@ -50,13 +52,17 @@
 </head>
 <body>
 <header class="cabecera">
-  <img class="logo" src="logo.png" alt="" onerror="this.remove()">
-  <div class="sello">Mapa de mesas · Odontología UPT</div>
+  <img class="logo" src="escudo.png" alt="Escudo de la Universidad Privada de Tacna" onerror="this.remove()">
+  <div class="escuela"><small>Universidad Privada de Tacna</small>Escuela Profesional de Odontología</div>
   <h1 id="titulo">Día del Logro</h1>
-  <p id="subtitulo">¿Dónde está cada proyecto?</p>
+  <p id="subtitulo">🗺 Mapa de mesas · ¿Dónde está cada proyecto?</p>
 </header>
 <main id="app"><div class="panel"><span class="cargando"></span></div></main>
-<p style="text-align:center;font-size:.85rem;margin:-30px 0 30px"><a href="vivo.html" style="color:var(--azul)">← Volver a En vivo</a></p>
+<p style="text-align:center;font-size:1rem;margin:-30px 0 10px"><a href="vivo.html" style="color:var(--azul)">← Volver a En vivo</a></p>
+<footer class="acreditacion">
+  <div class="acred"><span>Escuela acreditada por</span><img src="sineace.png" alt="Sineace" onerror="this.remove()"></div>
+  <a href="privacidad.html">Privacidad y condiciones</a>
+</footer>
 
 <script>
 const { api, esc, Sesion } = DL;
