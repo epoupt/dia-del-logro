@@ -45,7 +45,7 @@ function mostrarError(e) {
 function pintarUsuario() {
   const u = document.getElementById('usuario');
   if (!D) { u.innerHTML = ''; return; }
-  u.innerHTML = '<span>' + esc(D.nombre) + '</span>' + (D.rol ? '<span class="rol">' + esc(D.rol) + '</span>' : '') +
+  u.innerHTML = '<span>' + esc(D.nombre) + '</span>' + (D.admin && D.rol !== 'Jurado' ? '<span class="rol">Admin</span>' : D.rol ? '<span class="rol">' + esc(D.rol) + '</span>' : '') +
     '<button onclick="DL.cerrarSesion()">Cambiar cuenta</button>';
 }
 
@@ -91,6 +91,20 @@ function render(d) {
   D = d;
   document.getElementById('titulo').textContent = d.evento;
   pintarUsuario();
+  // Administradores: van al panel de control (no votan, salvo que también sean jurado)
+  if (d.admin && d.rol !== 'Jurado') {
+    document.getElementById('subtitulo').textContent = 'Administración del evento';
+    return panel('<h2>👋 Hola, ' + esc(d.nombre) + '</h2><p>Esta es una cuenta <b>administradora</b>. Desde el panel puedes abrir o cerrar la votación, revelar a los ganadores y ver los resultados detallados.</p>' +
+      '<div class="acciones-admin" style="display:flex;flex-direction:column;gap:10px;align-items:center;margin-top:14px">' +
+      '<a class="btn dorado" href="control.html" style="text-decoration:none">⚙️ Ir al panel de control</a>' +
+      '<a class="btn linea" href="vivo.html" style="text-decoration:none">📱 Ver En vivo</a>' +
+      '<a class="btn linea" href="cartel.html" style="text-decoration:none">🖨 Cartel con QR</a></div>');
+  }
+  if (!d.rol && d.pendienteDocente) {
+    return panel('<h2>Estamos validando tu cuenta</h2><p>Tu correo <b>' + esc(d.email) + '</b> parece de <b>docente</b>, pero tu nombre (' + esc(d.nombre) + ') no aparece todavía en la lista de docentes del evento.</p>' +
+      '<p>Avisa a la oficina organizadora: con un minuto lo habilitan y podrás votar.</p>' +
+      '<div class="centro"><button class="btn linea" onclick="location.reload()">Ya me habilitaron, reintentar</button></div>');
+  }
   if (!d.rol) {
     return panel('<h2>Cuenta no habilitada</h2><p>La cuenta <b>' + esc(d.email) + '</b> no está habilitada para votar.<br>' +
       'Usa tu correo <b>@' + esc(d.dominios.join(', @')) + '</b>.</p>' +
