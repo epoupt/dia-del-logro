@@ -47,6 +47,9 @@
   .lienzo .mesa-x.entrar { animation: aparecer .5s cubic-bezier(.3,1.6,.5,1) both; }
   @keyframes aparecer { from { transform: scale(0); opacity: 0; } }
   .lienzo text.num { font: 800 10.5px "Segoe UI", Arial, sans-serif; fill: #fff; stroke: rgba(20,24,55,.55); stroke-width: 2.4px; paint-order: stroke; pointer-events: none; transition: opacity .3s; }
+  .lienzo .deco.tablero { stroke: #2D366F; stroke-width: 2.2; fill: #2D366F !important; }
+  .lienzo text.num.chico { font-size: 7.5px; stroke-width: 1.8px; }
+  .lienzo .panel path { rx: 2; }
   .lienzo text.num.vacia { fill: #6b7499; stroke: #fff; }
   .lienzo text.num.apagada { opacity: .25; }
   .lienzo .anillo { fill: none; stroke-width: 3; pointer-events: none; transform-box: fill-box; transform-origin: center; }
@@ -112,7 +115,9 @@ const { api, esc, Sesion } = DL;
 const app = document.getElementById('app');
 const mios = new Set((function () { try { return JSON.parse(localStorage.getItem('dl_mios')) || []; } catch (e) { return []; } })());
 let M = null, ORG = false, svgTexto = null, zoom = 1, busqueda = '';
-const RE_MESA = /^(mesa|stand)[-_ ]?\d/i;
+const RE_MESA = /^(mesa|stand|panel)[-_ ]?\d/i;
+const esPanel = function (id) { return /^panel/i.test(id); };
+const libreTxt = function (id) { return esPanel(id) ? 'Lado de panel libre' : 'Mesa libre'; };
 
 /* ---------------- Carga ---------------- */
 async function cargarSVG() {
@@ -148,7 +153,8 @@ async function iniciar() {
 /* ---------------- Utilidades ---------------- */
 function modoOrgGuardado() { try { return sessionStorage.getItem('dl_org') === '1'; } catch (e) { return false; } }
 function recordarOrg(v) { try { if (v) sessionStorage.setItem('dl_org', '1'); else sessionStorage.removeItem('dl_org'); } catch (e) {} }
-function nombreMesa(id) { const m = String(id).match(/(\d+)/); return m ? 'Mesa ' + Number(m[1]) : String(id).replace(/^zona[-_ ]?/i, 'Zona ').toUpperCase(); }
+function nombreMesa(id) { const pm = String(id).match(/^panel[-_ ]?(\d+)([ab])?/i); if (pm) return 'Panel ' + Number(pm[1]) + (pm[2] ? ' · Lado ' + pm[2].toUpperCase() : '');
+  const m = String(id).match(/(\d+)/); return m ? 'Mesa ' + Number(m[1]) : String(id).replace(/^zona[-_ ]?/i, 'Zona ').toUpperCase(); }
 function proyectoEnMesa(id) { return M.proyectos.find(function (p) { return p.mesas.indexOf(id) >= 0; }); }
 function textoMesas(p) { return p.mesas.length ? p.mesas.map(nombreMesa).join(', ') : 'Sin mesa'; }
 function alerta(msg) {
@@ -223,14 +229,14 @@ function pintarFiltros() {
   });
   const ley = document.getElementById('leyenda');
   if (ley) ley.innerHTML = cats.map(function (c) { return '<span><i style="background:' + colorCat(c) + '"></i>' + esc(c) + '</span>'; }).join('') +
-    '<span><i style="background:#fff;border:2px dashed #aab2cf"></i>Libre</span><span><i style="background:#fff;border:3px solid #F3B638;border-radius:50%"></i>Tu equipo ⭐</span>';
+    '<span><i style="background:#fff;border:2px dashed #aab2cf"></i>Libre</span><span><b style="color:var(--azul)">P1A</b> = Panel 1, lado A (pósteres)</span><span><i style="background:#fff;border:3px solid #F3B638;border-radius:50%"></i>Tu equipo ⭐</span>';
 }
 
 /* ---- Preparar el plano: colores, números y cajas ---- */
 function prepararMesas(svg) {
   // Decoración (sillas, muros, letras) en tonos de la universidad
   svg.querySelectorAll('path').forEach(function (p) {
-    if (p.closest('.mesa-x, [id^="mesa"], [id^="stand"]')) return;
+    if (p.closest('.mesa-x, [id^="mesa"], [id^="stand"], [id^="panel"]')) return;
     const f = (p.getAttribute('fill') || (p.parentNode.getAttribute && p.parentNode.getAttribute('fill')) || '#000').toLowerCase();
     p.removeAttribute('fill'); p.removeAttribute('stroke');
     p.classList.add('deco', f === 'none' ? 'nada' : (/^#(000|111|222|333|000000)$/.test(f) ? 'oscuro' : (/^#(666|777|888|999|555)/.test(f) ? 'medio' : 'claro')));
@@ -255,7 +261,8 @@ function prepararMesas(svg) {
     el.addEventListener('pointermove', function (ev) { if (ev.pointerType === 'mouse') mostrarTip(el, ev); });
     el.addEventListener('pointerleave', ocultarTip);
     const piezas = el.tagName.toLowerCase() === 'g' ? el.querySelectorAll('path, rect, polygon') : [];
-    const numero = (el.id.match(/(\d+)/) || [, el.id])[1].replace(/^0+(?=\d)/, '');
+    const pm = el.id.match(/^panel[-_ ]?(\d+)([ab])?/i);
+    const numero = pm ? 'P' + Number(pm[1]) + (pm[2] || '').toUpperCase() : (el.id.match(/(\d+)/) || [, el.id])[1].replace(/^0+(?=\d)/, '');
     (piezas.length ? Array.prototype.slice.call(piezas) : [el]).forEach(function (pz) {
       try {
         const b = pz.getBBox();
@@ -263,7 +270,7 @@ function prepararMesas(svg) {
         const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
         t.setAttribute('x', cx); t.setAttribute('y', cy); t.setAttribute('dy', '.36em');
         if (ROTADO) t.setAttribute('transform', 'rotate(90 ' + cx + ' ' + cy + ')');
-        t.setAttribute('text-anchor', 'middle'); t.setAttribute('class', 'num'); t.dataset.mesa = el.id;
+        t.setAttribute('text-anchor', 'middle'); t.setAttribute('class', pm ? 'num chico' : 'num'); t.dataset.mesa = el.id;
         t.textContent = numero;
         capaNum.appendChild(t);
       } catch (e) {}
@@ -299,11 +306,10 @@ function ajustarAlto() {
 function pintarMapa() {
   if (!SVG) { pintarFiltros(); return; }
   const capa = document.getElementById('capa-anillos'); capa.innerHTML = '';
-  let ocupadas = 0, total = 0;
+  let ocupadas = 0, total = 0, pOc = 0, pTot = 0;
   document.querySelectorAll('#lienzo .mesa-x').forEach(function (el) {
-    total++;
     const p = proyectoEnMesa(el.id);
-    if (p) ocupadas++;
+    if (esPanel(el.id)) { pTot++; if (p) pOc++; } else { total++; if (p) ocupadas++; }
     const color = p ? colorCat(p.categoria) : null;
     el.querySelectorAll('path, rect, polygon').forEach(function (pz) { pz.style.fill = color || ''; });
     if (!el.querySelector('path, rect, polygon')) el.style.fill = color || '';
@@ -320,7 +326,7 @@ function pintarMapa() {
   if (primeraVez) setTimeout(function () { document.querySelectorAll('#lienzo .entrar').forEach(function (e) { e.classList.remove('entrar'); }); }, 1600);
   primeraVez = false;
   const c = document.getElementById('contador');
-  if (c) c.innerHTML = '<b>' + ocupadas + '</b> de ' + total + ' mesas<br>con proyecto';
+  if (c) c.innerHTML = '<b>' + ocupadas + '</b> de ' + total + ' mesas ocupadas' + (pTot ? '<br><b>' + pOc + '</b> de ' + pTot + ' lados de panel' : '');
   pintarFiltros();
   resaltarBusqueda(false);
 }
@@ -454,7 +460,7 @@ function mostrarTip(el, ev) {
   const r = mc.getBoundingClientRect();
   tipEl.style.left = (ev.clientX - r.left) + 'px'; tipEl.style.top = (ev.clientY - r.top) + 'px';
   tipEl.style.setProperty('--c', p ? colorCat(p.categoria) : '#aab2cf');
-  tipEl.innerHTML = '<b>' + esc(nombreMesa(el.id)) + (p && mios.has(p.id) ? ' ⭐' : '') + '</b><small>' + (p ? esc(p.nombre || '(sin tema) ' + p.equipo) + ' · ' + esc(p.categoria) : 'Mesa libre') + '</small>';
+  tipEl.innerHTML = '<b>' + esc(nombreMesa(el.id)) + (p && mios.has(p.id) ? ' ⭐' : '') + '</b><small>' + (p ? esc(p.nombre || '(sin tema) ' + p.equipo) + ' · ' + esc(p.categoria) : libreTxt(el.id)) + '</small>';
   tipEl.style.display = 'block';
 }
 function ocultarTip() { if (tipEl) tipEl.style.display = 'none'; }
@@ -512,7 +518,7 @@ function tocarMesa(id) {
     hoja('<h3>' + esc(nombreMesa(id)) + '</h3>' + (p
       ? '<p style="font-size:1.1rem;margin:10px 0 4px"><b>' + esc(p.nombre) + '</b></p><p style="color:var(--suave);margin:0">' + esc(p.equipo) + '</p>' + (p.categoria ? '<span class="cat" style="background:' + colorCat(p.categoria) + '">' + esc(p.categoria) + '</span>' : '') +
         '<div class="acciones"><button class="btn dorado" id="hSeguir">' + (mios.has(p.id) ? '★ Dejar de seguir' : '☆ Seguir a este equipo') + '</button></div>'
-      : '<p style="color:var(--suave)">Mesa libre.</p>'));
+      : '<p style="color:var(--suave)">' + libreTxt(id) + '.</p>'));
     const b = document.getElementById('hSeguir');
     if (b) b.onclick = function () {
       if (mios.has(p.id)) mios.delete(p.id); else mios.add(p.id);
@@ -522,17 +528,19 @@ function tocarMesa(id) {
     return;
   }
   // Modo organizador: asignar
-  const opciones = M.proyectos.slice().sort(function (a, b) { return (a.categoria + a.nombre).localeCompare(b.categoria + b.nombre); })
+  const prio = function (x) { return esPanel(id) ? (/poster|póster/i.test(x.categoria) ? 0 : 1) : (/poster|póster/i.test(x.categoria) ? 1 : 0); };
+  const opciones = M.proyectos.slice().sort(function (a, b) { return prio(a) - prio(b) || (a.categoria + a.nombre).localeCompare(b.categoria + b.nombre); })
     .map(function (x) {
       const mesasOtras = x.mesas.filter(function (m) { return m !== id; });
       return '<option value="' + esc(x.id) + '"' + (p && p.id === x.id ? ' selected' : '') + '>' +
         esc((x.categoria ? x.categoria + ' · ' : '') + (x.nombre || '(sin tema) ' + x.equipo) + (mesasOtras.length ? ' [' + mesasOtras.map(nombreMesa).join(', ') + ']' : '')) + '</option>';
     }).join('');
-  const d = hoja('<h3>' + esc(nombreMesa(id)) + '</h3><p style="color:var(--suave);margin:0">' + (p ? 'Ahora: <b>' + esc(p.nombre || '(sin tema) ' + p.equipo) + '</b>' : 'Mesa libre') + '</p>' +
-    '<label>Proyecto en esta mesa</label><input id="hFiltro" type="search" placeholder="Filtrar la lista…">' +
-    '<select id="hSel" size="7" style="height:auto;padding:6px"><option value="">— Mesa libre —</option>' + opciones + '</select>' +
+  const d = hoja('<h3>' + esc(nombreMesa(id)) + '</h3><p style="color:var(--suave);margin:0">' + (p ? 'Ahora: <b>' + esc(p.nombre || '(sin tema) ' + p.equipo) + '</b>' : libreTxt(id)) + '</p>' +
+    (esPanel(id) ? '<p class="ayuda" style="font-size:.85rem;margin:6px 0 0">🪧 Cada panel tiene 2 lados (A y B): un póster por lado. Los pósteres aparecen primero.</p>' : '') +
+    '<label>' + (esPanel(id) ? 'Póster en este lado' : 'Proyecto en esta mesa') + '</label><input id="hFiltro" type="search" placeholder="Filtrar la lista…">' +
+    '<select id="hSel" size="7" style="height:auto;padding:6px"><option value="">— Libre —</option>' + opciones + '</select>' +
     '<p class="msg error" id="hErr"></p><div class="acciones"><button class="btn dorado" id="hGuardar">Guardar</button>' +
-    (p ? '<button class="btn linea" id="hEditar">✏️ Editar nombre del proyecto</button><button class="btn peligro" id="hLiberar" style="background:#fff;color:var(--err);border:2px solid #f3b8b4">Liberar mesa</button>' : '') + '</div>');
+    (p ? '<button class="btn linea" id="hEditar">✏️ Editar nombre del proyecto</button><button class="btn peligro" id="hLiberar" style="background:#fff;color:var(--err);border:2px solid #f3b8b4">' + (esPanel(id) ? 'Liberar este lado' : 'Liberar mesa') + '</button>' : '') + '</div>');
   const sel = d.querySelector('#hSel');
   d.querySelector('#hFiltro').oninput = function () {
     const q = this.value.toLowerCase();
