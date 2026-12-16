@@ -13,11 +13,15 @@
 <script src="comun.js?v=3.4"></script>
 <style>
   main.ancho { max-width: 1100px; }
+  .nav-mapa { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .nav-mapa .volver, .nav-mapa a { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border-radius: 99px; background: #fff; border: 2px solid var(--borde); color: var(--azul); font-family: inherit; font-size: .95rem; font-weight: 700; text-decoration: none; cursor: pointer; box-shadow: var(--sombra); }
+  .nav-mapa .volver { background: var(--azul); border-color: var(--azul); color: #fff; }
+  .nav-mapa span { display: flex; gap: 8px; }
   .barra-mapa { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
   .barra-mapa input { flex: 1; min-width: 0; height: 48px; border-radius: 14px; border: 2px solid var(--borde); padding: 0 14px; font-size: 1rem; }
   .filtros { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none; }
   .filtros::-webkit-scrollbar { display: none; }
-  .filtros button { flex: none; display: inline-flex; align-items: center; gap: 7px; border: 2px solid var(--borde); background: #fff; color: var(--azul-osc); border-radius: 99px; padding: 8px 14px; font: 700 .9rem inherit; font-family: inherit; cursor: pointer; transition: all .2s; }
+  .filtros button { flex: none; display: inline-flex; align-items: center; gap: 7px; border: 2px solid var(--borde); background: #fff; color: var(--azul-osc); border-radius: 99px; padding: 8px 14px; font-family: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; transition: all .2s; }
   .filtros button i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
   .filtros button em { font-style: normal; font-size: .78rem; background: var(--fondo); border-radius: 99px; padding: 1px 7px; color: var(--suave); }
   .filtros button.on { background: var(--azul); border-color: var(--azul); color: #fff; box-shadow: 0 4px 14px rgba(45,54,111,.3); }
@@ -64,7 +68,7 @@
   .ctrl button:active { transform: scale(.93); }
   .contador { position: absolute; left: 10px; top: 10px; z-index: 3; background: rgba(45,54,111,.92); color: #fff; border-radius: 14px; padding: 8px 12px; font-size: .85rem; line-height: 1.25; box-shadow: 0 4px 14px rgba(45,54,111,.25); }
   .contador b { color: var(--dorado-claro); font-size: 1.15rem; }
-  .pista { text-align: center; color: var(--suave); font-size: .85rem; margin: 10px 4px 0; }
+  .ayuda-mapa { text-align: center; color: var(--suave); font-size: .85rem; margin: 10px 4px 0; }
   .tip { position: absolute; z-index: 4; pointer-events: none; background: #fff; border-radius: 12px; padding: 8px 12px; box-shadow: 0 8px 24px rgba(20,24,55,.25); font-size: .85rem; max-width: 240px; transform: translate(-50%, calc(-100% - 12px)); border-left: 5px solid var(--c, var(--dorado)); }
   .tip b { display: block; color: var(--azul-osc); }
   .tip small { color: var(--suave); }
@@ -103,8 +107,13 @@
   <h1 id="titulo">Día del Logro</h1>
   <p id="subtitulo">🗺 Mapa de mesas · ¿Dónde está cada proyecto?</p>
 </header>
-<main id="app" class="ancho"><div class="panel"><span class="cargando"></span></div></main>
-<p style="text-align:center;font-size:1rem;margin:-30px 0 10px"><a href="vivo.html" style="color:var(--azul)">← Volver a En vivo</a></p>
+<main class="ancho">
+  <nav class="nav-mapa">
+    <button type="button" class="volver" id="bVolver">← Regresar</button>
+    <span><a href="./">🗳️ Votar</a><a href="vivo.html">📡 En vivo</a></span>
+  </nav>
+  <div id="app"><div class="panel"><span class="cargando"></span></div></div>
+</main>
 <footer class="acreditacion">
   <div class="acred"><span>Escuela acreditada por</span><img src="sineace.png" alt="Sineace" onerror="this.remove()"></div>
   <a href="privacidad.html">Privacidad y condiciones</a>
@@ -113,6 +122,10 @@
 <script>
 const { api, esc, Sesion } = DL;
 const app = document.getElementById('app');
+document.getElementById('bVolver').onclick = function () {
+  let mismo = false; try { mismo = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) {}
+  if (mismo && history.length > 1) history.back(); else location.href = './';
+};
 const mios = new Set((function () { try { return JSON.parse(localStorage.getItem('dl_mios')) || []; } catch (e) { return []; } })());
 let M = null, ORG = false, svgTexto = null, zoom = 1, busqueda = '';
 const RE_MESA = /^(mesa|stand|panel)[-_ ]?\d/i;
@@ -191,7 +204,7 @@ function pintar() {
     ? '<div class="marco" id="marco"><div class="lienzo" id="lienzo"></div>' +
       '<div class="contador" id="contador"></div>' +
       '<div class="ctrl"><button id="zMas" aria-label="Acercar">+</button><button id="zMenos" aria-label="Alejar">−</button><button id="zReset" aria-label="Ver todo" title="Ver todo">⤢</button><button id="zFull" aria-label="Pantalla completa" title="Pantalla completa">⛶</button></div>' +
-      '</div><p class="pista">👆 Toca una mesa para ver su proyecto · Pellizca o usa <b>+</b> para acercar · <b>⛶</b> pantalla completa</p>'
+      '</div><p class="ayuda-mapa">👆 Toca una mesa para ver su proyecto · Pellizca o usa <b>+</b> para acercar · <b>⛶</b> pantalla completa</p>'
     : '<div class="panel"><p>El mapa aún no está disponible.</p></div>';
   h += '<div class="leyenda" id="leyenda"></div>';
   h += '<div class="lista-p" id="lista"></div>';

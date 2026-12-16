@@ -85,8 +85,9 @@ async function refrescar() {
     const nuevo = await api('panel');
     const f = JSON.stringify(Object.assign({}, nuevo, { ahora: 0 }));
     P = nuevo;
-    // Solo se redibuja si algo cambió (o si hay una revelación en curso, por la cuenta regresiva)
-    if (f !== firma || enCurso()) { firma = f; pintar(); }
+    // Solo se redibuja si algo cambió, si hay una revelación en curso (cuenta regresiva)
+    // o si el aviso "Revelando…" sigue en pantalla (para quitarlo cuando ya terminó)
+    if (f !== firma || enCurso() || document.querySelector('.curso')) { firma = f; pintar(); }
   }
   catch (e) {
     if (e.expirada || /administradores/.test(e.message)) { Sesion.clear(); return login(e.message); }
